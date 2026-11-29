@@ -98,7 +98,7 @@ The EuroCrops taxonomy was refined following a source-vector audit. The pipeline
 
 See [taxonomy and label quality](docs/taxonomy_and_label_quality.md) for the methodology, historical audit results and limitations.
 
-For Python, Sentinel-2 and EuroCrops provenance requirements, see [`docs/reproducibility_environment.md`](docs/reproducibility_environment.md). Read [`docs/attribution_and_rights.md`](docs/attribution_and_rights.md) before proposing any public upload. It records unresolved software ownership, source-edition attribution and derived-data/weights redistribution conditions; the presence of `LICENSE.md` is not authorization for every included or externally supplied research asset. For new generation experiments, see `docs/dataset_generation.md`. The `--experiment` option uses an explicit versioned recipe, defaults to isolated configuration and strict resume, and preserves legacy defaults when omitted. The source EuroCrops dataset, Sentinel-2 SAFE products and output data must be supplied separately.
+For Python, Sentinel-2 and EuroCrops provenance requirements, see [`docs/reproducibility_environment.md`](docs/reproducibility_environment.md). Licensing and source-data attribution requirements are described in [`docs/attribution_and_rights.md`](docs/attribution_and_rights.md). For new generation experiments, see `docs/dataset_generation.md`. The `--experiment` option uses an explicit versioned recipe, defaults to isolated configuration and strict resume, and preserves legacy defaults when omitted. The source EuroCrops dataset, Sentinel-2 SAFE products and output data must be supplied separately.
 
 A no-download configuration check (run from this package root) is:
 

@@ -1,53 +1,53 @@
-# Attribution, licensing and redistribution review — action required
+# Licensing and data attribution
 
-**This is an unresolved release-rights checklist, not a license grant, legal opinion or permission to distribute the underlying satellite/parcel data.** Do not treat a license advertised for one upstream dataset edition as proof about another country, year, processing stage or source record.
+## Software
 
-## Material-by-material inventory
+The original pipeline, documentation and configuration files are distributed under the Creative Commons Attribution 4.0 International license (CC BY 4.0), as specified in LICENSE.md.
 
-| Item | Current evidence | Decision / action before deposition |
-|---|---|---|
-| Original project code | `LICENSE.md` currently declares **CC BY 4.0** and a single copyright holder. **CC BY 4.0 is the wrong instrument for source code** — see below | Choose an actual software license; do not merely confirm the current file, and do not silently replace it with MIT/Apache/GPL without an author decision |
-| Pipeline documentation and original configurations | Distributed under the project's current root license | Confirm authorship and any third-party portions |
-| Copernicus Sentinel-2 L2A | Official Sentinel data legal notice permits broad lawful reuse and requires attribution on distribution | Preserve original product/source/year/baseline; distinguish unmodified from modified products; include the applicable notice for redistributed material |
-| EuroCrops harmonized vectors | The official EuroCrops GitHub documentation currently references **CC BY-SA 4.0**; a separate public collection description lists **CC BY 4.0** | **Resolve the edition-specific licensing discrepancy** from the exact original downloaded release and its license/metadata; honor source-country notices and any share-alike obligations that actually apply |
-| Underlying national field declarations / parcel shapes | EuroCrops aggregates country-specific public administrative datasets | Check source-country and year attribution, restrictions and provenance independently; do not assume the harmonized collection description supersedes all upstream rights |
-| Derived image/mask patches and complete research dataset | Not part of this software draft | Deferred pending supervisor agreement on archives, data licenses, privacy and redistribution |
-| Existing trained checkpoint(s) | Not included or selected | Confirm paper/model selection, contributor permissions, source-data obligations and model-file license before packaging |
-| Code dependencies (PyTorch, geospatial libraries, etc.) | Declared in the curated `pyproject.toml`, **not vendor-copied** | Review notices if dependency binaries, container images or source code are ever redistributed; installing dependencies is not a license grant |
-| Article text, figures and author list | No final paper DOI or accepted/published record in this draft | Verify manuscript and publisher reuse rights, authors and final citation separately from software |
+Third-party libraries retain their respective licenses.
 
-## Why the current code license is a defect, not just unapproved
+## Sentinel-2 imagery
 
-Creative Commons itself recommends against applying CC licenses to software, and the problem is specific rather than stylistic:
+The multispectral image patches are derived from Copernicus Sentinel-2 Level-2A products through band selection, spatial resampling and patch extraction.
 
-- CC licenses say nothing about **source versus object form**, so a CC BY 4.0 archive does not state whether a recipient may redistribute compiled or modified builds and under what conditions.
-- They contain **no patent grant and no patent peace clause**, which standard software licenses address explicitly.
-- They include **no warranty or liability allocation** of the kind every software license carries, which institutional and industrial reusers check before adopting research code.
-- CC BY's attribution requirement is written for creative works, not for per-file notices in a codebase, so compliance is ambiguous for someone vendoring a module.
-- CC licenses are **not compatible** with the common copyleft and permissive software licenses, which blocks downstream reuse inside existing projects — the opposite of what depositing research software is for.
+Contains modified Copernicus Sentinel data (2018, 2021, 2023).
 
-This does not make the current archive unlawful to distribute; it makes the license unfit for its purpose and ambiguous for reusers. Resolving it means an author decision on a software license (permissive or copyleft), recorded in `LICENSE.md` and in the record metadata. Documentation, configuration and figures may legitimately stay under CC BY 4.0 — a **mixed-license record** is normal on Zenodo and is one option for an eventual licensing decision. The final choice requires explicit rights-holder and supervisor review.
+The use and redistribution of Sentinel-2 data are governed by the [Copernicus Sentinel Data Legal Notice](https://ewds.climate.copernicus.eu/licences/ec-sentinel).
 
-## Primary sources to review
+Product identifiers, acquisition dates and tile information are provided in Supplementary Table S1. Recorded product identifiers are distinguished from retrospectively reconstructed candidate associations. Reconstructed associations have not been independently verified.
 
-- [Official Copernicus Sentinel legal notice](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice). For publicly redistributed original Sentinel data, the notice identifies the source in the form **Copernicus Sentinel data [Year]**; for modified data, it prescribes a **Contains modified Copernicus Sentinel data [Year]** form. The applicable year must come from the actual acquisition/product, not be guessed from the manuscript.
-- [Copernicus Data Space terms](https://dataspace.copernicus.eu/terms-and-conditions). The portal's general website-content terms and the data-specific Sentinel legal notice should not be conflated.
-- [EuroCrops official source repository](https://github.com/maja601/EuroCrops). Inspect the LICENSE file and original source-version record for the specific datasets actually acquired by this project.
-- [Euro Data Cube's EuroCrops collection description](https://collections.eurodatacube.com/eurocrops/). Its different license description is **not** sufficient evidence to silently downgrade share-alike obligations from a specific upstream release.
-- [Zenodo guidance on licenses, including mixed-license records](https://help.zenodo.org/docs/deposit/describe-records/licenses/) and [Zenodo advice for choosing software licenses](https://support.zenodo.org/help/en-gb/1-upload-deposit/75-which-license-should-i-use/). Zenodo requiring a license field does **not** itself establish a depositor's authority to grant those rights.
+Some spatial metadata were also reconstructed from historical processing records and are not original acquisition metadata.
 
-## Approval record to complete with the supervising authors
+## EuroCrops annotations
 
-| Question | Current state |
-|---|---|
-| Are the copyright attribution and software authors correct? | **UNAPPROVED** |
-| Which **software** license replaces CC BY 4.0 for the code? (Keeping it is not a neutral option; see the defect section) | **UNAPPROVED** |
-| Which material legitimately stays under CC BY 4.0 (documentation, configuration, figures) in a mixed-license record? | **UNAPPROVED** |
-| Have all tracked code files and text/config examples been reviewed for outside contributions? | **UNVERIFIED** |
-| Which EuroCrops edition and upstream license applies to each country/year? | **UNVERIFIED** |
-| Which national declarations/third-party notices must travel with any published derived dataset? | **UNVERIFIED** |
-| What is the accurate paper status, author list, DOI and any publisher-policy constraint? | **UNVERIFIED** |
-| Which existing checkpoint(s) can be redistributed under what terms? | **DEFERRED** |
-| Are the software and the planned combined dataset/model Zenodo records appropriately licensed and attributed? | **UNAPPROVED** |
+The segmentation masks are derived from [EuroCrops Version 11](https://doi.org/10.5281/zenodo.14094196).
 
-Only mark an item approved after locating the relevant source or explicit author/supervisor decision. This document intentionally does not assert that any dataset, checkpoint or paper can yet be published. The software package has passed its mechanical final-candidate staging checks; that does not resolve the approval questions above or authorize Zenodo publication. The combined dataset/model record is not yet prepared or published.
+The benchmark includes agricultural parcel annotations from the following country-year subsets:
+
+- Austria, 2021
+- France, 2018
+- Czech Republic, 2023
+- Germany (Brandenburg), 2023
+- Germany (Lower Saxony), 2021
+- Germany (North Rhine-Westphalia), 2021
+- Slovakia, 2021
+
+The annotations were harmonized into the project taxonomy, rasterized and aligned with the Sentinel-2 imagery. Taxonomy corrections were applied to the released masks.
+
+The official [EuroCrops repository](https://github.com/maja601/EuroCrops) identifies the collection as licensed under CC BY-SA 4.0. Applicable source-country attribution requirements and share-alike conditions must be retained when redistributing derived annotations.
+
+The pipeline license does not replace the licenses of the underlying datasets. Users should consult the original EuroCrops release and its national data-source documentation.
+
+## Trained model
+
+The reference U-Net checkpoint is provided in a portable PyTorch format containing the trained model weights and inference configuration. It is intended for inference and evaluation.
+
+The checkpoint and accompanying benchmark are subject to the applicable licensing terms stated in the associated Zenodo record.
+
+## External datasets
+
+PASTIS and DACIA5 are not redistributed with this software package. Users must obtain these datasets from their original providers and comply with their respective licensing and attribution requirements.
+
+## Citation
+
+Please cite this work using CITATION.cff, together with the original Sentinel-2 and EuroCrops sources and any external datasets used in subsequent experiments.
