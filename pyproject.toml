@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinel-crop-seg"
-version = "2.0.0"
+version = "2.1.0"
 description = "Curated Sentinel-2 / EuroCrops crop segmentation research software"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,13 +13,17 @@ keywords = ["sentinel-2", "eurocrops", "semantic-segmentation", "crop-mapping"]
 dependencies = [
   "numpy", "pandas", "PyYAML", "geopandas", "rasterio", "shapely",
   "pystac-client", "torch", "matplotlib", "requests",
-  "scipy", "pyproj",
+  "scipy", "pyproj", "pyogrio",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest"]
 
 [project.scripts]
+
+sentinel-crop-predict-parcels = "sentinel_crop_seg.cli.predict_parcels:main"
+sentinel-crop-analyze-label-uncertainty = "sentinel_crop_seg.cli.analyze_label_uncertainty:main"
+sentinel-crop-build-boundary-cache = "sentinel_crop_seg.cli.build_parcel_boundary_cache:main"
 sentinel-crop-generate = "sentinel_crop_seg.cli.generate:main"
 sentinel-crop-generate-cohorts = "sentinel_crop_seg.cli.generate_cohorts:main"
 sentinel-crop-select-weighted-calendar = "sentinel_crop_seg.cli.select_weighted_calendar:main"
@@ -28,6 +32,7 @@ sentinel-crop-merge-cohorts = "sentinel_crop_seg.cli.merge_cohorts:main"
 sentinel-crop-audit-generation-config = "sentinel_crop_seg.cli.audit_generation_config:main"
 sentinel-crop-split-spatial = "sentinel_crop_seg.cli.split_spatial:main"
 sentinel-crop-split-oof = "sentinel_crop_seg.cli.split_oof:main"
+sentinel-crop-audit-parcels = "sentinel_crop_seg.cli.audit_parcels:main"
 sentinel-crop-train-unet = "sentinel_crop_seg.cli.train_unet:main"
 sentinel-crop-evaluate-unet = "sentinel_crop_seg.cli.evaluate_unet:main"
 sentinel-crop-predict-unet = "sentinel_crop_seg.cli.predict_unet:main"

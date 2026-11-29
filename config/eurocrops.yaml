@@ -6,3 +6,6 @@ eurocrops:
 
   # EuroCrops crop-name column used for label harmonization.
   crop_column: "EC_trans_n"
+  # Optional cohort-specific taxonomy corrections.
+  taxonomy_cohort: null
+  taxonomy_corrections: null

@@ -7,9 +7,14 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
 
+DIRECT_VERSION = "direct"
 HISTORICAL_VERSION = "historical"
 CORRECTED_V1_VERSION = "taxonomy-mask-corrections-v1"
-SUPPORTED_VERSIONS = {HISTORICAL_VERSION, CORRECTED_V1_VERSION}
+SUPPORTED_VERSIONS = {
+    DIRECT_VERSION,
+    HISTORICAL_VERSION,
+    CORRECTED_V1_VERSION,
+}
 
 
 def _portable_parts(value: str | Path) -> tuple[str, ...]:
@@ -143,7 +148,7 @@ class VersionedMaskResolver:
         if self.version not in SUPPORTED_VERSIONS:
             raise ValueError(f"Unsupported label version: {self.version!r}")
         self._index: dict[tuple[str, str, str], Path] = {}
-        if self.version == HISTORICAL_VERSION:
+        if self.version in {DIRECT_VERSION, HISTORICAL_VERSION}:
             return
         if corrected_manifest is None or corrected_mask_root is None or not subset_to_dataset:
             raise ValueError(
@@ -177,7 +182,7 @@ class VersionedMaskResolver:
 
     def resolve(self, *, dataset: str, sample_id: str | Path, original_mask_path: str | Path) -> MaskResolution:
         original = Path(original_mask_path)
-        if self.version == HISTORICAL_VERSION:
+        if self.version in {DIRECT_VERSION, HISTORICAL_VERSION}:
             return MaskResolution(path=original, corrected=False)
         key = normalized_mask_identity(dataset, sample_id, original)
         corrected = self._index.get(key)

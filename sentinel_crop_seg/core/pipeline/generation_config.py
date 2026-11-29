@@ -29,6 +29,65 @@ GENERATION_YAML_FILES = (
 CONFIG_MODES = ("legacy", "isolated")
 
 
+
+def _resolve_taxonomy(config: dict) -> dict:
+    euro = config.get("eurocrops", {})
+    cohort = euro.get("taxonomy_cohort")
+    source = euro.get("taxonomy_corrections")
+
+    if cohort is None and source is None:
+        return config
+
+    if not isinstance(cohort, str) or not cohort.strip():
+        raise ValueError("A taxonomy cohort is required")
+
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("A taxonomy corrections file is required")
+
+    raw = Path(source).read_bytes()
+    data = json.loads(raw)
+
+    if data["revision"] != "taxonomy-mask-corrections-v1":
+        raise ValueError("Unsupported taxonomy correction revision")
+
+    classes = config["classes"]
+    expected_ids = {"background": 0, "wheat": 3, "pasture": 10}
+
+    for name, class_id in expected_ids.items():
+        if classes.get(name, {}).get("id") != class_id:
+            raise ValueError("Incompatible taxonomy class IDs")
+
+    valid_ids = {rule["id"] for rule in classes.values()}
+    corrections = {}
+
+    for rule in data["overrides"]:
+        if rule["cohort"] != cohort:
+            continue
+
+        label = rule["source_label"].strip().casefold()
+        target = rule["to_class"]
+
+        if not label or type(target) is not int or target not in valid_ids:
+            raise ValueError("Invalid taxonomy correction")
+
+        if label in corrections:
+            raise ValueError("Duplicate taxonomy correction")
+
+        corrections[label] = target
+
+    if not corrections:
+        raise ValueError(f"No taxonomy corrections for {cohort}")
+
+    config["taxonomy_correction_provenance"] = {
+        "revision": data["revision"],
+        "cohort": cohort,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "corrections": corrections,
+    }
+
+    return config
+
+
 def load_generation_config(
     config_dir: str | Path = "config",
     *,
@@ -59,7 +118,7 @@ def load_generation_config(
     selected = GENERATION_YAML_FILES if mode == "isolated" else None
     config = load_config(config_dir, overrides=None if experiment_recipe else overrides, yaml_files=selected)
     if experiment_recipe is None:
-        return config
+        return _resolve_taxonomy(config)
     resolved = apply_generation_recipe(config, GenerationRecipe.from_yaml(experiment_recipe))
     apply_overrides(resolved, overrides)
     calendar = AcquisitionCalendar.from_config(resolved)
@@ -67,7 +126,7 @@ def load_generation_config(
         stac = resolved["catalog"]["stac"]
         calendar.search_intervals(stac["start_date"], stac["end_date"])
         resolved["acquisition_calendar_provenance"] = calendar.provenance()
-    return resolved
+    return _resolve_taxonomy(resolved)
 
 
 def generation_config_report(

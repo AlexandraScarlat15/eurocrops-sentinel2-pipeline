@@ -29,6 +29,7 @@ classes:
       - rye
     exclude:
       - buckwheat
+      - ryegrass
 
   barley:
     id: 4
@@ -81,4 +82,5 @@ classes:
       - clover
       - lucerne
       - alfalfa
+      - ryegrass
     exclude: []

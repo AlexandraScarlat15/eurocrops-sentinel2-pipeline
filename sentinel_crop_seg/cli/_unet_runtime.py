@@ -7,6 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import torch
+
+from sentinel_crop_seg.core.training.parcel_boundary import ParcelBoundaryCache
+from sentinel_crop_seg.core.training.boundary_ignore import validate_boundary_ignore_px
 from torch.utils.data import DataLoader
 
 from sentinel_crop_seg.core.evaluation.checkpoint import load_unet_checkpoint
@@ -97,12 +100,44 @@ def prepare_runtime(args: argparse.Namespace) -> SimpleNamespace:
         raise ValueError("Scale divisor must be positive")
 
     manifest = args.manifest_csv if args.data_source == "manifest" else None
+    depth = validate_boundary_ignore_px(
+        getattr(args, "boundary_ignore_px", 0)
+    )
+    cache_path = getattr(args, "parcel_boundary_cache", None)
+    ignore_ownership = getattr(
+        args, "ignore_unrecoverable_ownership", False
+    )
+
+    cache = None
+
+    if depth or ignore_ownership:
+        if manifest is None or cache_path is None:
+            raise ValueError(
+                "Parcel erosion requires a manifest and boundary cache"
+            )
+
+        if args.ignore_index != 255:
+            raise ValueError("Parcel erosion requires ignore-index 255")
+
+        cache = ParcelBoundaryCache.load(
+            cache_path,
+            expected_training_manifest=manifest,
+            expected_label_version=settings.version,
+            required_depth_px=depth,
+        )
+    elif cache_path is not None:
+        raise ValueError("Boundary cache supplied without erosion or ownership exclusion")
+
     if manifest is not None:
         dataset = ManifestSegmentationDataset(
             manifest_csv=manifest, split=args.split, limit=args.limit,
             shuffle=False, augment=False, band_indices=selected_bands,
             normalize_mode=normalize, scale_divisor=divisor,
             mask_resolver=resolver, calendar_features=cfg.calendar_features,
+            boundary_ignore_px=depth,
+            ignore_index=getattr(args, "ignore_index", 255),
+            parcel_boundary_cache=cache,
+            ignore_unrecoverable_ownership=ignore_ownership,
         )
     else:
         if args.data_source == "manifest":
@@ -142,6 +177,11 @@ def prepare_runtime(args: argparse.Namespace) -> SimpleNamespace:
             **settings.provenance(),
             "corrected_record_count": resolver.corrected_record_count,
         },
+        "boundary_ignore_px": depth,
+        "ignore_unrecoverable_ownership": ignore_ownership,
+        "parcel_boundary_cache_sha256": (
+            file_sha256(cache_path) if cache is not None else None
+        ),
         "device": str(device),
     }
     return SimpleNamespace(dataset=dataset, dataloader=loader, model=loaded.model,

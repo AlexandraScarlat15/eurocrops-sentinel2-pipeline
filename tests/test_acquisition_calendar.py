@@ -97,8 +97,8 @@ def test_calendar_source_edits_change_sha(tmp_path):
 
 def test_real_2018_2021_example_recipes_preflight_offline():
     examples = [
-        ("config/experiments/examples/at_2021_calendar.yaml", "AT", 2021),
-        ("config/experiments/examples/fr_2018_calendar.yaml", "FR", 2018),
+        ("examples/generation/at_2021_calendar.yaml", "AT", 2021),
+        ("examples/generation/fr_2018_calendar.yaml", "FR", 2018),
     ]
     for recipe, country, year in examples:
         report = generation_config_report("config", experiment_recipe=recipe)

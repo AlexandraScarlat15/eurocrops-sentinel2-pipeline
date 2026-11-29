@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from sentinel_crop_seg.core.auditing.parcel_audit import parcel_observations
 from sentinel_crop_seg.core.splitting.spatial_split import (
     SpatialSplitConfig,
     build_windows,
@@ -24,7 +25,6 @@ from sentinel_crop_seg.core.splitting.spatial_split import (
     rebase_asset_paths,
 )
 
-CERTIFIED_TIERS = frozenset({"EXACT", "EXACT_TEMPORAL", "HIGH_CONFIDENCE", "CERTIFIED"})
 DEVELOPMENT = frozenset({"train", "val"})
 SPLITS = DEVELOPMENT | {"test", "excluded"}
 
@@ -49,7 +49,10 @@ class SpatialOOFConfig:
     guard_distance_m: float = 1280.0
     crs: str = "EPSG:3035"
     inner_val_fraction: float = 0.10
-    require_spatial_tier: bool = True
+    preserve_inner_train_cohorts: bool = False
+    balance_by: str = "patches"
+    min_parcel_acquisitions: int = 3
+    acquisition_date_column: str = "acquisition_date"
     require_window_id: bool = True
 
     @classmethod
@@ -78,7 +81,15 @@ class SpatialOOFConfig:
             raise ValueError("invalid block_size_m or guard_distance_m")
         if not 0 < self.inner_val_fraction < 0.5:
             raise ValueError("inner_val_fraction must be in (0,0.5)")
-        if type(self.require_spatial_tier) is not bool or type(self.require_window_id) is not bool:
+        if type(self.preserve_inner_train_cohorts) is not bool:
+            raise ValueError("preserve_inner_train_cohorts must be Boolean")
+        if self.balance_by not in {"patches", "eligible_parcels"}:
+            raise ValueError("balance_by must be patches or eligible_parcels")
+        if type(self.min_parcel_acquisitions) is not int or self.min_parcel_acquisitions < 1:
+            raise ValueError("min_parcel_acquisitions must be a positive integer")
+        if not isinstance(self.acquisition_date_column, str) or not self.acquisition_date_column.strip():
+            raise ValueError("acquisition_date_column must be a nonempty string")
+        if type(self.require_window_id) is not bool:
             raise ValueError("provenance requirements must be Boolean")
         SpatialSplitConfig(
             block_size_m=self.block_size_m, guard_distance_m=self.guard_distance_m,
@@ -98,8 +109,6 @@ def _development_population(source: pd.DataFrame, cfg: SpatialOOFConfig):
     missing = required - set(source)
     if missing:
         raise ValueError(f"OOF manifest missing columns: {sorted(missing)}")
-    if cfg.require_spatial_tier and "final_spatial_tier" not in source:
-        raise ValueError("Missing certified final_spatial_tier; cannot assert OOF geographic validity")
     if cfg.require_window_id and "window_id" not in source:
         raise ValueError("Missing window_id; cannot group historical acquisition windows")
     if source.duplicated(["dataset", "sample_id"]).any() or source[["dataset", "sample_id"]].isna().any().any():
@@ -119,9 +128,14 @@ def _development_population(source: pd.DataFrame, cfg: SpatialOOFConfig):
     if "window_id" in dev:
         no_window = dev["window_id"].fillna("").astype(str).str.strip().isin(["", "nan", "None"])
         reason.loc[no_window] = "missing_window_id"
-    if "final_spatial_tier" in dev:
-        good = dev["final_spatial_tier"].fillna("").astype(str).str.upper().str.strip().isin(CERTIFIED_TIERS)
-        reason.loc[(~good) & reason.eq("")] = "uncertified_spatial_provenance"
+    if "oof_eligible" in dev:
+        flags = dev["oof_eligible"].astype(str).str.strip().str.lower()
+
+        if not flags.isin(["true", "false", "1", "0"]).all():
+            raise ValueError("oof_eligible must contain Boolean values")
+
+        eligible = flags.isin(["true", "1"])
+        reason.loc[(~eligible) & reason.eq("")] = "excluded_by_eligibility"
     for key in ("epsg", "bbox_minx", "bbox_miny", "bbox_maxx", "bbox_maxy"):
         invalid = pd.to_numeric(dev[key], errors="coerce").isna()
         reason.loc[invalid & reason.eq("")] = "missing_georeferenced_footprint"
@@ -172,7 +186,17 @@ def _linked_units(data: pd.DataFrame, windows: pd.DataFrame,
                 raise ValueError("Parcel link cohort disagrees with eligible sample cohort")
             links["cohort"] = links["cohort_link"]
         covered_samples = len(links[["dataset", "sample_id"]].drop_duplicates())
-        for _, group in links.groupby(["cohort", "parcel_key"], sort=True):
+        identity = ["cohort", "parcel_key"]
+        if "physical_parcel_id" in links:
+            # One source polygon can occur under several crop cohorts.
+            if links["physical_parcel_id"].isna().any() or (
+                links["physical_parcel_id"].astype(str).str.strip() == ""
+            ).any():
+                raise ValueError("physical_parcel_id cannot be null or blank")
+            if links.groupby(identity)["physical_parcel_id"].nunique().gt(1).any():
+                raise ValueError("Conflicting physical IDs for the same cohort/parcel key")
+            identity = ["physical_parcel_id"]
+        for _, group in links.groupby(identity, sort=True):
             linked_parcels += 1
             touched = sorted(group["cell_id"].unique())
             if touched:
@@ -190,26 +214,132 @@ def _linked_units(data: pd.DataFrame, windows: pd.DataFrame,
     }
 
 
-def _allocation(windows: pd.DataFrame, cfg: SpatialOOFConfig) -> dict[str, int]:
-    weights = windows.groupby("unit_id")["sample_count"].sum().to_dict()
-    if len(weights) < cfg.folds + 1:
-        raise ValueError(
-            f"Need at least folds+1 independent spatial units for an inner validation split; "
-            f"found {len(weights)} for {cfg.folds} folds"
+def _eligible_parcel_weights(
+    data: pd.DataFrame, windows: pd.DataFrame,
+    parcel_links: pd.DataFrame, cfg: SpatialOOFConfig,
+) -> tuple[dict[str, int], dict]:
+    """Count distinct temporally eligible physical parcels per indivisible unit."""
+    date_column = cfg.acquisition_date_column
+    if date_column not in data:
+        raise ValueError(f"Weighted parcel balancing requires {date_column} in manifest")
+    linked = data[["dataset", "sample_id", "cohort", date_column, "_window"]].merge(
+        windows[["_window", "unit_id"]], on="_window", validate="many_to_one"
+    )
+    keys = linked[["dataset", "sample_id"]].drop_duplicates()
+    selected_links = parcel_links.merge(keys, on=["dataset", "sample_id"], how="inner")
+    if "physical_parcel_id" in selected_links:
+        # Count the polygon once across crop-specific cohorts and all dates.
+        joined = selected_links.merge(
+            linked[["dataset", "sample_id", "cohort", date_column, "unit_id"]],
+            on=["dataset", "sample_id"], how="left",
+            suffixes=("_link", "_source"), validate="many_to_one",
         )
-    # Seed-dependent unit order, then class-blind greedy balancing.
-    ordered = sorted(weights, key=lambda u: _stable(cfg.seed, "outer_order", u))
-    loads = [0] * cfg.folds
+        if "cohort_link" in joined and not joined["cohort_link"].eq(
+            joined["cohort_source"]
+        ).all():
+            raise ValueError("Parcel cohort disagrees with source manifest")
+        if joined["physical_parcel_id"].isna().any():
+            raise ValueError("Missing physical_parcel_id")
+        days = joined[date_column].astype(str).str[:10]
+        if not days.str.fullmatch(r"\d{4}-\d{2}-\d{2}").all() or pd.to_datetime(
+            days, format="%Y-%m-%d", errors="coerce"
+        ).isna().any():
+            raise ValueError("Invalid acquisition date for physical parcel")
+        joined["_day"] = days
+        per_parcel = joined.groupby("physical_parcel_id").agg(
+            n_acquisitions=("_day", "nunique"),
+            n_units=("unit_id", "nunique"),
+            unit_id=("unit_id", "first"),
+        )
+        if per_parcel["n_units"].gt(1).any():
+            raise ValueError("Physical parcel crosses independent allocation units")
+        eligible = per_parcel.loc[
+            per_parcel["n_acquisitions"] >= cfg.min_parcel_acquisitions
+        ].reset_index()
+        n_linked_parcels = len(per_parcel)
+    else:
+        parcels, observations = parcel_observations(
+            linked, selected_links,
+            date_column=date_column, min_acquisitions=cfg.min_parcel_acquisitions,
+        )
+        units_by_parcel = observations[
+            ["cohort", "parcel_key", "unit_id"]
+        ].drop_duplicates()
+        if units_by_parcel.groupby(["cohort", "parcel_key"])["unit_id"].nunique().gt(1).any():
+            raise ValueError("Physical parcel crosses independent allocation units")
+        units_by_parcel = units_by_parcel.drop_duplicates(["cohort", "parcel_key"])
+        eligible = units_by_parcel.merge(
+            parcels.loc[
+                parcels["eligible_for_temporal_review"],
+                ["cohort", "parcel_key"],
+            ],
+            on=["cohort", "parcel_key"], how="inner", validate="one_to_one",
+        )
+        n_linked_parcels = len(parcels)
+
+    weight = eligible.groupby("unit_id").size().astype(int).to_dict()
+    positive_units = sum(value > 0 for value in weight.values())
+    if positive_units < cfg.folds:
+        raise ValueError(
+            f"Only {positive_units} spatial units contain temporally eligible parcels; "
+            f"need at least {cfg.folds} for balanced K-fold OOF"
+        )
+    return weight, {
+        "linked_parcels": int(n_linked_parcels),
+        "eligible_parcels": int(len(eligible)),
+        "positive_units": int(positive_units),
+        "min_acquisitions": cfg.min_parcel_acquisitions,
+        "date_column": date_column,
+        "coverage_complete": False,
+    }
+
+
+def _allocation(
+    windows: pd.DataFrame, cfg: SpatialOOFConfig,
+    *, parcel_weights: dict[str, int] | None = None,
+) -> dict[str, int]:
+    """Reproducible whole-unit allocation; never uses class labels or predictions."""
+    sizes = windows.groupby("unit_id")["sample_count"].sum().astype(int).to_dict()
+    if len(sizes) < cfg.folds + 1:
+        raise ValueError(
+            "Need at least folds+1 independent spatial units for an inner "
+            f"validation split; found {len(sizes)} for {cfg.folds} folds"
+        )
+    if cfg.balance_by == "patches":
+        # Preserve the original deterministic, patch-count balanced planner.
+        ordered = sorted(sizes, key=lambda u: _stable(cfg.seed, "outer_order", u))
+        loads = [0] * cfg.folds
+        assigned = {}
+        for index, unit in enumerate(ordered):
+            fold = index if index < cfg.folds else min(
+                range(cfg.folds),
+                key=lambda f: (loads[f], _stable(cfg.seed, "outer_tie", unit, f)),
+            )
+            assigned[unit] = fold
+            loads[fold] += sizes[unit]
+        return assigned
+
+    if parcel_weights is None:
+        raise ValueError("eligible_parcels balancing requires parcel links and dates")
+    # Place parcel-rich units first; then minimise eligible parcels and
+    # secondarily the number of patches. Every decision is stable for a seed.
+    ordered = sorted(
+        sizes, key=lambda u: (-parcel_weights.get(u, 0), _stable(cfg.seed, "outer_order", u))
+    )
+    primary = [0] * cfg.folds
+    secondary = [0] * cfg.folds
     assigned = {}
     for index, unit in enumerate(ordered):
-        # Seed first K distinct units in separate folds to avoid empty folds.
         fold = index if index < cfg.folds else min(
-            range(cfg.folds), key=lambda f: (loads[f], _stable(cfg.seed, "outer_tie", unit, f))
+            range(cfg.folds),
+            key=lambda f: (
+                primary[f], secondary[f], _stable(cfg.seed, "outer_tie", unit, f)
+            ),
         )
         assigned[unit] = fold
-        loads[fold] += int(weights[unit])
+        primary[fold] += parcel_weights.get(unit, 0)
+        secondary[fold] += sizes[unit]
     return assigned
-
 
 def _guard_drop(roles: np.ndarray, pairs: np.ndarray, *, held: str, training: str) -> np.ndarray:
     dropped = np.zeros(len(roles), dtype=bool)
@@ -249,7 +379,14 @@ def plan_spatial_oof(
     data = prepare_manifest(eligible, spatial)
     windows = build_windows(data, spatial)
     windows, parcel_stats = _linked_units(data, windows, parcel_links)
-    units = _allocation(windows, cfg)
+    parcel_weights, balance_audit = None, None
+    if cfg.balance_by == "eligible_parcels":
+        if parcel_links is None:
+            raise ValueError("eligible_parcels balancing requires --parcel-links")
+        parcel_weights, balance_audit = _eligible_parcel_weights(
+            data, windows, parcel_links, cfg
+        )
+    units = _allocation(windows, cfg, parcel_weights=parcel_weights)
     windows["outer_fold_id"] = windows["unit_id"].map(units).astype(int)
     indexed = data.merge(
         windows[["_window", "cell_id", "unit_id", "outer_fold_id"]],
@@ -284,13 +421,40 @@ def plan_spatial_oof(
         ))
         chosen = []
         accumulated = 0
+        available_cohorts = set(indexed.loc[
+            indexed["_window"].isin(windows.loc[outer == "outer_train", "_window"]),
+            "cohort",
+        ])
         for unit in candidates:
             if accumulated >= target:
                 break
+            if cfg.preserve_inner_train_cohorts:
+                # Keep source cohorts in *live* inner train, including after
+                # enforcing the inner guard. This protects against selecting
+                # every small unit of one cohort for early stopping.
+                trial = chosen + [unit]
+                proposed = np.where(
+                    outer != "outer_train", outer,
+                    np.where(windows["unit_id"].isin(trial), "inner_val", "inner_train"),
+                ).astype(object)
+                proposed[_guard_drop(
+                    proposed, pairs, held="inner_val", training="inner_train"
+                )] = "excluded_inner_guard"
+                surviving_cohorts = set(indexed.loc[
+                    indexed["_window"].isin(
+                        windows.loc[proposed == "inner_train", "_window"]
+                    ),
+                    "cohort",
+                ])
+                if not available_cohorts.issubset(surviving_cohorts):
+                    continue
             chosen.append(unit)
             accumulated += unit_weights[unit]
         if not chosen or len(chosen) == len(train_units):
-            raise ValueError(f"fold {fold}: cannot form independent inner validation units")
+            raise ValueError(
+                f"fold {fold}: cannot form independent inner validation units "
+                "with the selected cohort-preservation policy"
+            )
         inner = np.where(
             outer != "outer_train", outer,
             np.where(windows["unit_id"].isin(chosen), "inner_val", "inner_train")
@@ -311,6 +475,15 @@ def plan_spatial_oof(
         # same window or same linked physical-parcel UNIT crosses live roles.
         if set(training["unit_id"]) & set(heldout["unit_id"]):
             raise ValueError(f"fold {fold}: parcel/cell allocation unit leaked")
+        inner_train_cohorts = set(training.loc[
+            training["unit_id"].isin(windows.loc[inner == "inner_train", "unit_id"]),
+            "cohort",
+        ])
+        cohort_loss = sorted(available_cohorts - inner_train_cohorts)
+        if cfg.preserve_inner_train_cohorts and cohort_loss:
+            raise ValueError(
+                f"fold {fold}: lost inner-training cohorts after the guard: {cohort_loss}"
+            )
         training["source_split"] = training["split"]
         if "partition" in training:
             training["source_partition"] = training["partition"]
@@ -347,6 +520,15 @@ def plan_spatial_oof(
             "inner_guard_dropped_windows": int(inner_drop.sum()),
             "held_out_units": int(windows.loc[held, "unit_id"].nunique()),
             "training_units": int(training["unit_id"].nunique()),
+            "cohorts_available_before_inner_val": sorted(available_cohorts),
+            "cohorts_lost_to_inner_validation": cohort_loss,
+            "held_out_cohorts_unseen_in_inner_train": sorted(
+                set(heldout["cohort"]) - inner_train_cohorts
+            ),
+            "held_out_eligible_parcels": (
+                int(sum(parcel_weights.get(u, 0) for u in windows.loc[held, "unit_id"].unique()))
+                if parcel_weights is not None else None
+            ),
         })
     if len(all_held) != len(all_keys) or len(set(all_held)) != len(all_keys) or set(all_held) != all_keys:
         raise ValueError("OOF held-out coverage or uniqueness failed")
@@ -361,6 +543,8 @@ def plan_spatial_oof(
         "all_eligible_samples_held_out_exactly_once": True,
         "geographic_guard_checked_for_every_fold": True,
         "parcel_linkage": parcel_stats,
+        "balance_by": cfg.balance_by,
+        "parcel_balance": balance_audit,
         "config": asdict(cfg),
         "fold_summaries": summary_folds,
         "publication_ready": False,

@@ -5,6 +5,9 @@ oof_folds:
   block_size_m: 30000.0         # whole 30 km EPSG:3035 spatial cells
   guard_distance_m: 1280.0      # buffer between held-out and model training
   crs: EPSG:3035
+  balance_by: patches            # eligible_parcels for label uncertainty review
+  min_parcel_acquisitions: 3       # distinct days; only for eligible_parcels
+  acquisition_date_column: acquisition_date
   inner_val_fraction: 0.10      # early stopping NEVER on the OOF held-out fold
-  require_spatial_tier: true
+  preserve_inner_train_cohorts: false  # opt in to cohort-preserving inner validation
   require_window_id: true

@@ -50,7 +50,7 @@ def apply_boundary_ignore(
     has no core-versus-boundary status at any depth.  It is applied at every
     depth INCLUDING zero, which is the only way the eroded arms and a baseline
     arm can be compared on one supervision population.  It is optional and
-    defaults to None, so the Model-A baseline is bit-for-bit unchanged unless
+    defaults to None, so the reference model baseline is bit-for-bit unchanged unless
     it is passed deliberately.
 
     Neither exclusion ever changes a semantic class, invents a parcel owner, or

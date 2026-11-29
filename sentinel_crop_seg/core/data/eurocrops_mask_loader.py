@@ -65,6 +65,15 @@ class EuroCropsMaskLoader(MaskDataLoader):
         if not isinstance(crop_name, str):
             return 0
 
+        provenance = self.config.get(
+            "taxonomy_correction_provenance", {}
+        )
+        corrections = provenance.get("corrections", {})
+        label = crop_name.strip().casefold()
+
+        if label in corrections:
+            return corrections[label]
+
         crop_name_lower = crop_name.lower()
         classes_cfg = self.config.get("classes", {})
 

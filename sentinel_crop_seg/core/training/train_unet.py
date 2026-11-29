@@ -177,12 +177,12 @@ def load_config(
         raise ValueError("data.parcel_boundary_cache_manifest must be a nonempty path")
     parcel_boundary_cache_manifest = Path(parcel_cache_raw)
     # Depth-independent exclusion of labelled pixels with no owning source
-    # parcel. Off by default, so the Model-A baseline is unchanged.
+    # parcel. Off by default, so the reference model baseline is unchanged.
     ignore_unrecoverable_ownership = bool(raw["data"].get("ignore_unrecoverable_ownership", False))
     ignore_index_raw = loss_cfg.get("ignore_index", None)
     # The baseline has no ignored labels.  Boundary ablations introduce the
     # project's existing 255 ignore label without requiring a second ablation
-    # knob in each otherwise Model-A-matched config.
+    # knob in each otherwise baseline-matched config.
     if (boundary_ignore_px > 0 or ignore_unrecoverable_ownership) and ignore_index_raw is None:
         ignore_index = IGNORE_LABEL
     else:
@@ -658,7 +658,7 @@ def build_run_provenance(config_path: Path, cfg: Config) -> dict:
             "sha256": sha256_file(cfg.manifest_csv),
             "partition_counts": partition_counts,
         }
-        # A boundary ablation is only interpretable against an identical Model-A
+        # A boundary ablation is only interpretable against an identical reference model
         # population, so a declared count is enforced rather than merely logged.
         declared = cfg.provenance.get("expected_partition_counts")
         if declared:

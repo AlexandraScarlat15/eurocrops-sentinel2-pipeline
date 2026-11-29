@@ -1,8 +1,4 @@
-"""Auditable pixel-weighted calendar selection for NEW TRAIN manifests.
-
-This is separate from scene-date discovery and does not reproduce frozen B/B'
-memberships: source class counts and their label versions must be audited.
-"""
+"""Auditable pixel-weighted crop-calendar selection."""
 from __future__ import annotations
 
 import hashlib
@@ -154,13 +150,13 @@ def _date(raw: str) -> date | None:
     return parsed
 
 
-def _evaluate_training(
+def _evaluate_samples(
     table: pd.DataFrame, ids: dict[int, list[str]],
     calendar: dict[tuple[str, str], tuple[str, str]],
 ) -> pd.DataFrame:
     records = []
     date_field = "acquisition_date" if "acquisition_date" in table else "scene_date"
-    for row in table.loc[table["split"].eq("train")].to_dict("records"):
+    for row in table.to_dict("records"):
         pixels = {idx: _count(row[f"p{idx}"], f"p{idx}") for idx in ids}
         agricultural = sum(n for idx, n in pixels.items() if idx != 0)
         country = row["country"]
@@ -192,7 +188,7 @@ def _evaluate_training(
         records.append({
             "dataset": row["dataset"], "sample_id": row["sample_id"],
             "country": country, "cohort": row.get("cohort", ""),
-            "split": "train", "acquisition_date": observed.isoformat() if observed else "",
+            "split": row["split"], "acquisition_date": observed.isoformat() if observed else "",
             "background_pixels": pixels[0],
             "agricultural_pixels_total": agricultural,
             "calendar_compatible_pixels": inside,
@@ -216,8 +212,9 @@ def build_weighted_calendar_selection(
     output_dir: str | Path, *, threshold: str = "0.90",
     sweep: tuple[str, ...] = ("0.75", "0.90", "1.00"),
     validate_only: bool = True,
+    scope: str = "train",
 ) -> dict:
-    """Audit calendar-compatible TRAIN pixels and optionally write a new manifest.
+    """Audit calendar-compatible agricultural pixels and optionally write a new manifest.
 
     Args:
         manifest_file: Source manifest containing split, date and class counts.
@@ -228,6 +225,7 @@ def build_weighted_calendar_selection(
         threshold: Minimum eligible crop-pixel fraction, inclusive.
         sweep: Additional thresholds for TRAIN-only retention sensitivity.
         validate_only: When true, return a report without writing files.
+        scope: Training-only or all-split selection.
 
     Returns:
         A JSON-compatible summary of selected TRAIN counts, threshold
@@ -245,8 +243,10 @@ def build_weighted_calendar_selection(
     ids = _load_classes(taxonomy, binding)
     mapping = _load_calendar(calendar_path)
     data = _read_manifest(source, ids)
-    audit = _evaluate_training(data, ids, mapping)
+    if scope not in ("train", "all"):
+        raise ValueError("Scope must be train or all")
     train = data.loc[data["split"].eq("train")]
+    audit = _evaluate_samples(train, ids, mapping)
     cut = _fraction(threshold)
     choices = list(dict.fromkeys([str(x) for x in (*sweep, threshold)]))
     sweep_output = []
@@ -288,9 +288,42 @@ def build_weighted_calendar_selection(
     assert selected is not None
     train_ids = set(zip(audit.loc[selected, "dataset"], audit.loc[selected, "sample_id"]))
     identities = list(zip(data["dataset"], data["sample_id"]))
-    preserve = data["split"].ne("train")
+    selected_ids = set(train_ids)
+    selection_audit = audit
+
+    if scope == "all":
+        holdout = data.loc[data["split"].isin(["val", "test"])]
+
+        if not holdout.empty:
+            holdout_audit = _evaluate_samples(holdout, ids, mapping)
+
+            numerator, denominator = cut[:2]
+
+            keep = (
+                holdout_audit["calendar_coverage_complete"]
+                & holdout_audit.apply(
+                    lambda row:
+                    int(row["calendar_compatible_pixels"]) * denominator
+                    >= int(row["agricultural_pixels_total"]) * numerator,
+                    axis=1,
+                )
+            )
+
+            selected_ids.update(zip(
+                holdout_audit.loc[keep, "dataset"],
+                holdout_audit.loc[keep, "sample_id"],
+            ))
+
+            selection_audit = pd.concat(
+                [audit, holdout_audit], ignore_index=True
+            )
+
+        preserve = data["split"].eq("excluded")
+    else:
+        preserve = data["split"].ne("train")
+
     chosen = data.loc[
-        preserve | pd.Series([key in train_ids for key in identities], index=data.index)
+        preserve | pd.Series([key in selected_ids for key in identities], index=data.index)
     ].copy()
     base_holdout = [
         (r["dataset"], r["sample_id"], r["split"])
@@ -300,10 +333,21 @@ def build_weighted_calendar_selection(
         (r["dataset"], r["sample_id"], r["split"])
         for r in chosen.loc[chosen["split"].isin(["val", "test"])].to_dict("records")
     ]
-    if base_holdout != new_holdout:
+    if scope == "train" and base_holdout != new_holdout:
         raise RuntimeError("Validation/test membership or order was modified")
     report = {
-        "status": "validated_only" if validate_only else "new_train_filtered_manifest",
+        "status": (
+            "validated_only" if validate_only else
+            f"new_{scope}_filtered_manifest"
+        ),
+        "selection_scope": scope,
+        "split_counts": {
+            split: {
+                "input": int(data["split"].eq(split).sum()),
+                "retained": int(chosen["split"].eq(split).sum()),
+            }
+            for split in ("train", "val", "test", "excluded")
+        },
         "selection_rule": "complete_calendar_and_pixel_weighted_coverage_ge_threshold",
         "coverage_denominator": "sum(p1..pN); background p0 excluded",
         "class10_rule": "intersection_of_all_declared_pasture_component_windows",
@@ -312,8 +356,8 @@ def build_weighted_calendar_selection(
         "train_selected": len(train_ids),
         "train_unresolved": int((~audit["calendar_coverage_complete"]).sum()),
         "train_no_agricultural_pixels": int(audit["agricultural_pixels_total"].eq(0).sum()),
-        "val_preserved": int(data["split"].eq("val").sum()),
-        "test_preserved": int(data["split"].eq("test").sum()),
+        "val_preserved": int(chosen["split"].eq("val").sum()),
+        "test_preserved": int(chosen["split"].eq("test").sum()),
         "excluded_preserved": int(data["split"].eq("excluded").sum()),
         "threshold_sensitivity_train_only": sweep_output,
         "source_sha256": {
@@ -321,9 +365,10 @@ def build_weighted_calendar_selection(
             "taxonomy": _sha(taxonomy), "class_calendar_binding": _sha(binding),
         },
         "notes": [
-            "New experiment, not a reproduction of historical Model B or B-prime.",
+            "Selection uses the supplied manifest and label statistics.",
             "Source p1..pN are input histogram counts, not independently verified corrected masks.",
-            "All sensitivity counts are computed on TRAIN; VAL and TEST are preserved unchanged.",
+            "Threshold sensitivity uses TRAIN only.",
+            "All-split selection requires a predefined threshold.",
             "90% is an experiment parameter, not a proven optimal universal threshold.",
             "No satellite data, imagery, masks, checkpoints or source CSV is modified.",
         ],
@@ -334,6 +379,10 @@ def build_weighted_calendar_selection(
     destination.mkdir(parents=True, exist_ok=False)
     chosen.to_csv(destination / "calendar_selected_manifest.csv", index=False)
     audit.to_csv(destination / "calendar_train_audit.csv", index=False)
+    if scope == "all":
+        selection_audit.to_csv(
+            destination / "calendar_all_audit.csv", index=False
+        )
     (destination / "calendar_selection_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

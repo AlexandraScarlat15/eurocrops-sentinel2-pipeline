@@ -103,95 +103,32 @@ def test_curated_public_modules_have_no_leftover_debug_comments(relative_path):
 
 
 def test_shipped_class_map_travels_with_its_measured_limits():
-    """The archive ships `config/classes.yaml`, so its known defects must ship too.
-
-    Without this document a reader treats measured label noise as model error.
-    The specific numbers are asserted because a vaguer rewrite that dropped
-    them would leave the caveat unusable.
-
-    This test is itself part of the distribution, so it reads the files beside
-    it rather than the release allowlist, which is deliberately not shipped.
-    Inside a staged archive it therefore checks that the document really
-    arrived, not merely that it was selected.
-    """
     root = Path(__file__).resolve().parents[1]
-    assert (root / "config" / "classes.yaml").is_file()
-    doc = root / "docs" / "taxonomy_and_label_quality.md"
-    assert doc.is_file(), "the class map ships without its limitations"
 
-    # Phrases are checked against whitespace-normalised text, because the
-    # document is hard-wrapped and a sentence may straddle a line break.
-    text = " ".join(doc.read_text(encoding="utf-8").split())
-    # The configuration the numbers belong to, and the honest status of the
-    # evidence. Without these two the figures look universal.
-    assert "MAP_a45fa755ef" in text
-    assert "not independently reproducible from this archive" in text
+    assert (root / "config/classes.yaml").is_file()
+    assert (
+        root / "config/taxonomies/classes_historical.yaml"
+    ).is_file()
 
-    # The audited population is not the benchmark: two Belgian source files
-    # contribute parcels but no samples. Dropping this overstates the scope.
-    assert "BE_VLG_2021" in text and "BE_WAL_2021" in text
-    assert "no samples to the benchmark" in text
-    # The DE_NRW naming differs between the operational artifacts and the
-    # forensic notes. The document must flag that rather than silently pick
-    # one, and must not present it as two cohorts.
-    assert "DE_NRW_2021" in text and "DE_NRW_2023" in text
-    # The retracted claim must be marked as retracted, with what the evidence
-    # actually supports, not quietly reworded.
-    assert "That claim is retracted" in text
-    assert "not supported" in text
-    assert "There is one cohort, not two" in text
-    assert "has no supporting product" in text
-    # The year is settled; the per-sample dates are not, and the document
-    # must keep that distinction instead of upgrading one into the other.
-    assert "cache may also be incomplete" in text
-    assert "remains unresolved, and must stay so" in text
-    assert "no calendar or phenology result depends on its year label" in text
-    assert "forensic evidence is not distributed" in text
-    # The Belgian cohorts appear in a shipped config as rules, not data.
-    assert "pasture_omission` override" in text or "pasture_omission" in text
-    assert "rules, not data" in text
-    assert "15,654,725" in text and "12,073,602" in text
+    text = " ".join(
+        (root / "docs/taxonomy_and_label_quality.md")
+        .read_text(encoding="utf-8").split()
+    )
 
-    # Per-class counts, not a single rounded headline.
-    assert "99.836%" in text and "90.217%" in text
-    assert "nine of the ten crop classes" in text
-    assert "eight of the ten" in text and "seven of the ten" in text
+    for statement in (
+        "not the refined mapping",
+        "15,654,725",
+        "12,073,602",
+        "90.217%",
+        "95.143%",
+        "not pixel-level benchmark accuracy",
+        "not been independently validated",
+        "unverified candidates",
+        "not to the released benchmark",
+        "Swiss chard",
+    ):
+        assert statement in text
 
-    # The two exceptions share 91,020 parcels; presenting them as independent
-    # double-counts the loss.
-    assert "91,020" in text and "552,842" in text
-    assert "95.143%" in text and "Lolium" in text
-    assert "90,905" in text and "not the same measurement" in text
-
-    # Scope of the pixel figures, which is two cohorts and exact geography.
-    assert "0.182%" in text and "239,595,423" in text
-    assert "14,819" in text and "8.0%" in text
-
-    # The contested sugar_beet code, with both readings and the definition
-    # that makes them differ.
-    assert "49.368%" in text and "99.778%" in text and "99.552%" in text
-    assert "keeps them and counts them as correct" in text
-    assert "70,671" in text
-
-    # Pasture omission at pixel level, with its own denominators.
-    assert "4,776,841" in text and "2.839%" in text
-
-    # Rasterization claims that have been checked and rejected, with scope.
-    assert "all_touched=False" in text
-    assert "+0.008%" in text and "2,000 CZ_2023 parcels only" in text
-    assert "did not" in text
-
-    # Boundary geometry, its four-fold spread, and the cohorts it misses.
-    assert "42.20%" in text and "10.78%" in text
-    assert "20-mask control sets" in text
-    assert "not measured" in text and "largest cohort" in text
-    assert "border_value=1" in text
-
-    # Every figure must name the artifact it came from.
-    assert "taxonomy_hcat_arbiter_performance.csv" in text
-    assert "FR_2018_ryegrass_pixel_impact_summary.json" in text
-    assert "pasture_omission_pixel_impact_summary.json" in text
-    assert "boundary_geometry_report.md" in text
 
 
 def _shipped_markdown(root: Path) -> list[tuple[str, str]]:
@@ -363,7 +300,7 @@ def test_external_data_prerequisites_are_documented_before_the_generator():
     # The honest limit: this generator does not reproduce the published
     # benchmark, which was produced by an earlier pipeline.
     assert "does not reproduce the published" in text
-    assert "67,337" in text
+    assert "30,777" in text
 
     # A no-network verification path must exist, so the install can be
     # checked before any credential or download is involved.

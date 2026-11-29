@@ -20,10 +20,10 @@ def population(n: int = 9):
         x = 10000 + 60000 * i
         part = "train" if i % 3 else "val"
         rows.append({
-            "dataset": "AT_2021_oats_v2",
+            "dataset": "AT_2021_oats",
             "sample_id": f"s{i}", "cohort": "AT_2021_oats",
             "split": part, "partition": part, "window_id": f"W{i}",
-            "final_spatial_tier": "EXACT", "epsg": 3035,
+            "oof_eligible": True, "epsg": 3035,
             "bbox_minx": x, "bbox_miny": 10000,
             "bbox_maxx": x + 2560, "bbox_maxy": 12560,
             "img_path": f"images/s{i}.npy", "mask_path": f"masks/s{i}.npy",
@@ -39,8 +39,7 @@ def population(n: int = 9):
                 window_id="TEST_WINDOW")
     rows.append(test)
     excluded = rows[2].copy()
-    excluded.update(sample_id="weak_spatial", window_id="",
-                    final_spatial_tier="INFERRED_TRAIN_ONLY")
+    excluded.update(sample_id="weak_spatial", oof_eligible=False)
     rows.append(excluded)
     return pd.DataFrame(rows)
 
@@ -77,9 +76,9 @@ def test_configurable_k_keeps_test_out_and_every_eligible_item_held_once(folds):
 def test_optional_multiple_parcels_can_connect_cells_across_geography():
     data = population()
     links = pd.DataFrame([
-        {"dataset": "AT_2021_oats_v2", "sample_id": "s1",
+        {"dataset": "AT_2021_oats", "sample_id": "s1",
          "cohort": "AT_2021_oats", "parcel_key": "fid_2021_a", "partition": "train"},
-        {"dataset": "AT_2021_oats_v2", "sample_id": "s5",
+        {"dataset": "AT_2021_oats", "sample_id": "s5",
          "cohort": "AT_2021_oats", "parcel_key": "fid_2021_a", "partition": "train"},
     ])
     tables, report = plan_spatial_oof(data, SpatialOOFConfig(folds=3), parcel_links=links)
@@ -93,20 +92,42 @@ def test_optional_multiple_parcels_can_connect_cells_across_geography():
 def test_reject_test_parcel_links_so_test_never_guides_grouping():
     links = pd.DataFrame([{
         "cohort": "AT_2021_oats", "parcel_key": "p", "sample_id": "frozen_test",
-        "dataset": "AT_2021_oats_v2", "partition": "test"
+        "dataset": "AT_2021_oats", "partition": "test"
     }])
     with pytest.raises(ValueError, match="TEST/nondevelopment"):
         plan_spatial_oof(population(), SpatialOOFConfig(folds=3), parcel_links=links)
 
 
-def test_uncertified_geometry_missing_window_and_missing_geo_rejected_or_excluded():
+def test_optional_oof_eligibility():
     data = population()
-    _, report = plan_spatial_oof(data, SpatialOOFConfig(folds=3))
+
+    _, report = plan_spatial_oof(
+        data, SpatialOOFConfig(folds=3)
+    )
+
     assert report["excluded_development_rows"] == 1
-    data = data.drop(columns=["final_spatial_tier"])
-    with pytest.raises(ValueError, match="final_spatial_tier"):
+
+    data = data.drop(columns=["oof_eligible"])
+
+    _, report = plan_spatial_oof(
+        data, SpatialOOFConfig(folds=3)
+    )
+
+    assert report["excluded_development_rows"] == 0
+
+
+def test_invalid_oof_eligibility():
+    data = population()
+    data["oof_eligible"] = data["oof_eligible"].astype(object)
+    data.loc[0, "oof_eligible"] = "unknown"
+
+    with pytest.raises(ValueError, match="oof_eligible"):
         plan_spatial_oof(data, SpatialOOFConfig(folds=3))
+
+
+def test_missing_window_id():
     data = population().drop(columns=["window_id"])
+
     with pytest.raises(ValueError, match="window_id"):
         plan_spatial_oof(data, SpatialOOFConfig(folds=3))
 
@@ -198,7 +219,7 @@ def test_inadequate_geography_fails_before_any_output(tmp_path):
 def test_linked_reserved_test_identity_is_blocked_despite_forged_train_label():
     links = pd.DataFrame([{
         "cohort": "AT_2021_oats", "parcel_key": "p",
-        "dataset": "AT_2021_oats_v2", "sample_id": "frozen_test",
+        "dataset": "AT_2021_oats", "sample_id": "frozen_test",
         "partition": "train",
     }])
     with pytest.raises(ValueError, match="reserved TEST sample"):
@@ -215,7 +236,7 @@ def test_explicit_empty_or_unmatched_parcel_links_are_not_silently_ignored():
         )
     missing = pd.DataFrame([{
         "cohort": "AT_2021_oats", "parcel_key": "p",
-        "dataset": "AT_2021_oats_v2", "sample_id": "nonexistent",
+        "dataset": "AT_2021_oats", "sample_id": "nonexistent",
     }])
     with pytest.raises(ValueError, match="no eligible matching"):
         plan_spatial_oof(population(), SpatialOOFConfig(folds=3), parcel_links=missing)
@@ -230,3 +251,178 @@ def test_source_partition_is_retained_separately_from_inner_train_val():
         heldout = tables[f"fold_{i:02d}_held_out_manifest.csv"]
         assert set(heldout["source_partition"]) <= {"train", "val"}
         assert (heldout["partition"] == "held_out_fold").all()
+
+
+
+def weighted_parcel_links(data):
+    """A parcel-rich subset of whole geographic units, independent of labels."""
+    rows = []
+    for row in data.itertuples():
+        if row.split == "test" or not row.oof_eligible:
+            continue
+        for n in range(4 if row.sample_id in {"s0", "s1", "s2"} else 1):
+            rows.append({
+                "dataset": row.dataset, "sample_id": row.sample_id,
+                "cohort": row.cohort,
+                "parcel_key": f"{row.window_id}_parcel_{n}",
+                "class_id": n % 3,
+            })
+    return pd.DataFrame(rows)
+
+
+def test_weighted_balancing_is_configurable_class_blind_and_deterministic():
+    data = population(12)
+    links = weighted_parcel_links(data)
+    cfg = SpatialOOFConfig(
+        folds=3, seed=17, balance_by="eligible_parcels",
+        min_parcel_acquisitions=1,
+    )
+    first, report = plan_spatial_oof(data, cfg, parcel_links=links)
+    second, second_report = plan_spatial_oof(data, cfg, parcel_links=links)
+    pd.testing.assert_frame_equal(
+        first["fold_assignments.csv"], second["fold_assignments.csv"]
+    )
+    assert report["parcel_balance"] == second_report["parcel_balance"]
+    assert report["parcel_balance"]["eligible_parcels"] > 0
+    assert report["parcel_balance"]["coverage_complete"] is False
+    assert all(
+        row["held_out_eligible_parcels"] > 0
+        for row in report["fold_summaries"]
+    )
+    assert report["test_rows_reserved_untouched"] == 1
+
+    # Class content cannot influence physical-parcel fold allocation.
+    changed = links.copy()
+    changed["class_id"] = 99
+    other, _ = plan_spatial_oof(data, cfg, parcel_links=changed)
+    pd.testing.assert_frame_equal(
+        first["fold_assignments.csv"], other["fold_assignments.csv"]
+    )
+
+    # Changing K is supported without rewriting the splitter.
+    _, four_report = plan_spatial_oof(
+        data, SpatialOOFConfig(
+            folds=4, seed=17, balance_by="eligible_parcels",
+            min_parcel_acquisitions=1,
+        ), parcel_links=links
+    )
+    assert four_report["folds"] == 4
+
+
+def test_weighted_balancing_fails_closed_without_temporal_evidence():
+    data = population(12)
+    cfg = SpatialOOFConfig(
+        folds=3, balance_by="eligible_parcels",
+        min_parcel_acquisitions=3,
+    )
+    with pytest.raises(ValueError, match="requires --parcel-links"):
+        plan_spatial_oof(data, cfg)
+    with pytest.raises(ValueError, match="temporally eligible"):
+        plan_spatial_oof(
+            data, cfg, parcel_links=weighted_parcel_links(data)
+        )
+    missing_dates = data.drop(columns=["acquisition_date"])
+    with pytest.raises(ValueError, match="acquisition_date"):
+        plan_spatial_oof(
+            missing_dates, cfg, parcel_links=weighted_parcel_links(data)
+        )
+
+
+@pytest.mark.parametrize("balance", ["none", "classes", "weighted", ""])
+def test_unknown_balance_strategy_is_rejected(balance):
+    with pytest.raises(ValueError, match="balance_by"):
+        plan_spatial_oof(population(), SpatialOOFConfig(balance_by=balance))
+
+
+
+def test_physical_parcel_id_connects_separate_cohorts_and_counts_once():
+    data = population(12)
+    # Different source crop cohorts can reference one original polygon.
+    data.loc[data["sample_id"] == "s2", "cohort"] = "AT_2021_sunflower"
+    data.loc[data["sample_id"] == "s2", "dataset"] = "AT_2021_sunflower"
+    data.loc[data["sample_id"] == "s2", "acquisition_date"] = "2021-08-01"
+    links = weighted_parcel_links(data)
+    assert not links.empty
+    # Give every appearance of each synthetic parcel one consistent identity,
+    # including the second acquisition of W0. Share only parcel 0 across
+    # crop cohorts; the other synthetic parcels remain distinct.
+    links["physical_parcel_id"] = links["cohort"] + "|" + links["parcel_key"]
+    shared = links["parcel_key"].isin(["W0_parcel_0", "W2_parcel_0"])
+    links.loc[shared, "physical_parcel_id"] = "AT_2021|fid=10"
+    tables, report = plan_spatial_oof(
+        data,
+        SpatialOOFConfig(
+            folds=3, balance_by="eligible_parcels",
+            min_parcel_acquisitions=1,
+        ),
+        parcel_links=links,
+    )
+    assign = tables["fold_assignments.csv"]
+    assert assign.loc[assign["sample_id"] == "s0", "unit_id"].iloc[0] == (
+        assign.loc[assign["sample_id"] == "s2", "unit_id"].iloc[0]
+    )
+    assert report["parcel_balance"]["linked_parcels"] == (
+        links["physical_parcel_id"].nunique()
+    )
+
+
+def test_global_physical_identity_conflict_is_rejected():
+    data = population(12)
+    links = weighted_parcel_links(data)
+    links["physical_parcel_id"] = links["cohort"] + "|" + links["parcel_key"]
+    duplicate = links.iloc[[0]].copy()
+    duplicate["physical_parcel_id"] = "different"
+    links = pd.concat([links, duplicate], ignore_index=True)
+    with pytest.raises(ValueError, match="Conflicting physical IDs"):
+        plan_spatial_oof(data, SpatialOOFConfig(folds=3), parcel_links=links)
+
+
+def test_optional_inner_train_cohort_preservation_keeps_outer_folds_unchanged():
+    data = population(12)
+    # A geographically limited cohort is spread across a few small units.
+    data.loc[data["sample_id"].isin(["s0", "s0_second_date", "s1", "s2"]),
+             "cohort"] = "DE_NRW_2021"
+    baseline, _ = plan_spatial_oof(
+        data, SpatialOOFConfig(folds=3, seed=42)
+    )
+    protected, audit = plan_spatial_oof(
+        data, SpatialOOFConfig(
+            folds=3, seed=42, preserve_inner_train_cohorts=True
+        )
+    )
+    pd.testing.assert_frame_equal(
+        baseline["fold_assignments.csv"], protected["fold_assignments.csv"]
+    )
+    for fold in range(3):
+        train = protected[f"fold_{fold:02d}_training_manifest.csv"]
+        roles = protected[f"fold_{fold:02d}_roles.csv"]
+        available = set(roles.loc[
+            roles["oof_role"].isin(
+                ["inner_train", "inner_val", "excluded_inner_guard"]
+            ), "cohort"
+        ])
+        actually_trained = set(train.loc[train["split"].eq("train"), "cohort"])
+        assert available <= actually_trained
+        assert audit["fold_summaries"][fold]["cohorts_lost_to_inner_validation"] == []
+
+
+def test_inner_train_preservation_fails_if_every_unit_is_unique_cohort():
+    data = population(9)
+    data["cohort"] = data["window_id"].replace(
+        {"": "excluded", "TEST_WINDOW": "test"}
+    )
+    with pytest.raises(ValueError, match="cohort-preservation policy"):
+        plan_spatial_oof(
+            data, SpatialOOFConfig(
+                folds=3, preserve_inner_train_cohorts=True
+            )
+        )
+
+
+def test_inner_train_preservation_config_rejects_non_boolean():
+    with pytest.raises(ValueError, match="preserve_inner_train_cohorts"):
+        plan_spatial_oof(
+            population(), SpatialOOFConfig(
+                preserve_inner_train_cohorts="yes"
+            )
+        )

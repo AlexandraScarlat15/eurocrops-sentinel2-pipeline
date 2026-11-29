@@ -10,7 +10,7 @@ from sentinel_crop_seg.core.quality.calendar_cohort_audit import audit_calendar_
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, help="Frozen or draft manifest CSV.")
-    parser.add_argument("--calendar", default="config/crop_calendar_recalibrated_v0_3.csv")
+    parser.add_argument("--calendar", default="config/calendars/crop_calendar.csv")
     parser.add_argument("--output-dir", help="New directory for summary and coverage CSVs.")
     parser.add_argument("--require-full-calendar", action="store_true",
                         help="Fail if any country/crop calendar pair is missing.")

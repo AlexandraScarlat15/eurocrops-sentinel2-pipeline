@@ -138,3 +138,58 @@ def test_safe_name_does_not_embed_relative_path():
     output = predict_unet.safe_name(12, "../../BE/test\\sample:1")
     assert "/" not in output and "\\" not in output
     assert output.startswith("000012_")
+
+
+def test_public_evaluation_with_parcel_erosion(tmp_path, monkeypatch):
+    from sentinel_crop_seg.core.training.parcel_boundary import (
+        PARCEL_BOUNDARY_MODE,
+        sha256_file,
+    )
+
+    checkpoint, manifest = fixture(tmp_path)
+
+    depth = np.zeros((32, 32), dtype=np.uint8)
+    depth[1:-1, 1:-1] = 1
+
+    np.save(tmp_path / "survival.npy", depth)
+
+    cache = tmp_path / "cache_manifest.json"
+
+    cache.write_text(json.dumps({
+        "mode": PARCEL_BOUNDARY_MODE,
+        "label_version": "direct",
+        "limited": False,
+        "erosion_depths_px": [0, 1, 2, 3],
+        "training_manifest": {
+            "sha256": sha256_file(manifest),
+        },
+        "records": [
+            {
+                "dataset": "AT_2021",
+                "sample_id": f"sample_{i:06d}",
+                "survival_depth_path": "survival.npy",
+            }
+            for i in range(2)
+        ],
+    }))
+
+    output = tmp_path / "eroded_eval"
+
+    run_cli(
+        monkeypatch, evaluate_unet,
+        "--checkpoint", checkpoint,
+        "--manifest-csv", manifest,
+        "--output-dir", output,
+        "--device", "cpu",
+        "--label-config", "config/experiments/unet_reference.yaml",
+        "--boundary-ignore-px", "1",
+        "--parcel-boundary-cache", cache,
+    )
+
+    counts = np.load(output / "confusion_matrix_counts.npy")
+
+    assert counts.sum() == 32 * 32 + 30 * 30
+
+    summary = json.loads((output / "summary.json").read_text())
+
+    assert summary["boundary_ignore_px"] == 1

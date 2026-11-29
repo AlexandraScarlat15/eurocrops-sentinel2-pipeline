@@ -102,3 +102,62 @@ def test_shared_label_config_factory_supports_historical_and_corrected(tmp_path)
     require_manifest_data_source(settings, "manifest")
     with pytest.raises(ValueError, match="requires manifest-based"):
         require_manifest_data_source(settings, "root")
+
+
+def test_direct_loading_of_reference_dataset(tmp_path):
+    from sentinel_crop_seg.core.training.train_unet import load_config
+
+    root = Path(__file__).resolve().parents[1]
+
+    cfg = load_config(
+        root / "config/experiments/unet_reference.yaml"
+    )
+
+    assert cfg.mask_resolver_settings.version == "direct"
+
+    images = tmp_path / "dataset/images"
+    masks = tmp_path / "dataset/masks"
+
+    images.mkdir(parents=True)
+    masks.mkdir(parents=True)
+
+    image = np.full(
+        (10, 256, 256), 5000, dtype=np.uint16
+    )
+
+    mask = np.full(
+        (256, 256), 10, dtype=np.uint8
+    )
+
+    np.save(images / "sample.npy", image)
+    np.save(masks / "sample.npy", mask)
+
+    manifest = tmp_path / "manifest.csv"
+
+    manifest.write_text(
+        "dataset,sample_id,img_path,mask_path,split\n"
+        "example,sample,dataset/images/sample.npy,"
+        "dataset/masks/sample.npy,train\n"
+    )
+
+    resolver = build_mask_resolver(
+        cfg.mask_resolver_settings
+    )
+
+    dataset = ManifestSegmentationDataset(
+        manifest,
+        "train",
+        shuffle=False,
+        mask_resolver=resolver,
+        band_indices=cfg.band_indices,
+        normalize_mode=cfg.normalize_mode,
+        scale_divisor=cfg.scale_divisor,
+    )
+
+    x, y = dataset[0]
+
+    assert x.shape == (10, 256, 256)
+    assert y.shape == (256, 256)
+    assert np.allclose(x, 0.5)
+    assert np.all(y == 10)
+    assert resolver.corrected_record_count == 0

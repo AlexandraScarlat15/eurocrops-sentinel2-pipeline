@@ -36,9 +36,9 @@ jobs:
           with (root / "pyproject.toml").open("rb") as f:
               project = tomllib.load(f)["project"]
           cff = yaml.safe_load((root / "CITATION.cff").read_text(encoding="utf-8"))
-          assert project["version"] == cff["version"] == "2.0.0"
+          assert project["version"] == cff["version"] == "2.1.0"
           assert "draft" not in project["description"].lower()
-          assert cff["repository-code"] == "https://github.com/AlexandraScarlat15/sentinel-crop-seg-release"
+          assert cff["repository-code"] == "https://github.com/AlexandraScarlat15/eurocrops-sentinel2-pipeline"
           assert cff["doi"] == "10.5281/zenodo.23714448"
           assert cff["preferred-citation"]["status"] == "submitted"
           assert "doi" not in cff["preferred-citation"]

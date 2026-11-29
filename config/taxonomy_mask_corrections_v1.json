@@ -4,7 +4,7 @@
     "patch_size_px": 256,
     "pixel_size_m": 10.0,
     "all_touched": false,
-    "output_root": "local_audit/taxonomy/corrected_masks_v1",
+    "output_root": "outputs/taxonomy/corrected_masks",
     "default_mode": "dry-run"
   },
   "overrides": [

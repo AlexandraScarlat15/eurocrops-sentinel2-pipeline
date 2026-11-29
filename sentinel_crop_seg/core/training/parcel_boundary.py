@@ -1,6 +1,6 @@
 """Read-only lookup of parcel-wise geometric erosion supervision caches.
 
-The cache is produced by ``tools/build_parcel_boundary_erosion_cache.py`` from
+The cache is produced by ``sentinel-crop-build-boundary-cache`` from
 the EuroCrops polygons and each patch's original Sentinel grid.  One uint8
 ``survival_depth`` raster is stored per patch: a labelled pixel has value ``k``
 when the *same physical parcel* remains at that pixel after 10, 20, ... ``k*10``
@@ -20,7 +20,7 @@ from sentinel_crop_seg.core.training.boundary_ignore import validate_boundary_ig
 
 
 PARCEL_BOUNDARY_MODE = "per_parcel_inward_buffer_then_rasterize_all_touched_false"
-PARCEL_BOUNDARY_CACHE_RELATIVE_PATH = Path("local_audit/parcel_boundary_erosion_v1/cache_manifest.json")
+PARCEL_BOUNDARY_CACHE_RELATIVE_PATH = Path("data/boundaries/cache_manifest.json")
 
 
 def sha256_file(path: Path) -> str:
@@ -54,7 +54,7 @@ class ParcelBoundaryCache:
         if not path.is_file():
             raise FileNotFoundError(
                 "Parcel-boundary cache manifest is required for boundary_ignore_px > 0: "
-                f"{path}. Run tools/build_parcel_boundary_erosion_cache.py first."
+                f"{path}. Run sentinel-crop-build-boundary-cache first."
             )
         payload = json.loads(path.read_text(encoding="utf-8"))
         if payload.get("mode") != PARCEL_BOUNDARY_MODE:

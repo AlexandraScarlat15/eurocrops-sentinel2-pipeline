@@ -105,7 +105,7 @@ def test_refuses_overwrite(tmp_path):
 
 
 def test_real_bundled_calendar_scope_is_explicit_not_inferred():
-    path = Path(__file__).resolve().parents[1] / "config" / "crop_calendar_recalibrated_v0_3.csv"
+    path = Path(__file__).resolve().parents[1] / "config" / "calendars" / "crop_calendar.csv"
     calendar = pd.read_csv(path)
     expected_countries = {"AT", "CZ", "DE", "FR", "SK"}
     assert set(calendar["country"]) == expected_countries

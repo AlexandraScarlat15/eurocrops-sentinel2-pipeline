@@ -1,6 +1,8 @@
-# Dataset Generation
+# Dataset generation
 
-## Purpose
+## Dataset Generation
+
+### Purpose
 
 The dataset generation pipeline creates segmentation-ready image-mask pairs from Sentinel-2 Level-2A imagery and EuroCrops parcel annotations.
 
@@ -16,7 +18,7 @@ This means that Sentinel-2 provides the multispectral imagery, while EuroCrops p
 
 The generated samples can be used by the training, evaluation, and prediction pipelines.
 
-## Inputs
+### Inputs
 
 The generation pipeline requires:
 
@@ -29,7 +31,7 @@ The generation pipeline requires:
 
 The repository does not include EuroCrops source files, Sentinel-2 SAFE products, generated datasets, or output artifacts.
 
-## Configuration directory
+### Configuration directory
 
 The default configuration directory is:
 
@@ -52,21 +54,15 @@ config/
 
 The configuration files are loaded and merged into a single configuration dictionary.
 
-### Reproducible isolated configuration (new)
+#### Reproducible isolated configuration (new)
 
-The historical loader merged **every** root-level `config/*.yaml`, in
-alphabetical order. That includes unrelated training/revision recipes, which
-can silently override generation settings. To preserve paper reproducibility,
-the default generator API and CLI remain in `legacy` mode.
+The historical loader merged **every** root-level `config/*.yaml`, in alphabetical order. That includes unrelated training/revision recipes, which can silently override generation settings. To preserve paper reproducibility, the default generator API and CLI remain in `legacy` mode.
 
-For **new** dataset generation runs, use `--config-mode isolated`. It reads
-only these seven files in an explicit order:
+For **new** dataset generation runs, use `--config-mode isolated`. It reads only these seven files in an explicit order:
 
-`generation.yaml`, `paths.yaml`, `eurocrops.yaml`, `catalog.yaml`,
-`dataset.yaml`, `classes.yaml`, `sentinel.yaml`.
+`generation.yaml`, `paths.yaml`, `eurocrops.yaml`, `catalog.yaml`, `dataset.yaml`, `classes.yaml`, `sentinel.yaml`.
 
-It refuses missing required YAML files and does not ingest training experiment
-YAMLs. Existing dotted-key `--override` values are applied **after** merging.
+It refuses missing required YAML files and does not ingest training experiment YAMLs. Existing dotted-key `--override` values are applied **after** merging.
 
 Before doing any network access or generation, inspect the recipe:
 
@@ -74,10 +70,7 @@ Before doing any network access or generation, inspect the recipe:
 python -m sentinel_crop_seg.cli.audit_generation_config --config-dir config --config-mode isolated
 ```
 
-This command prints only a safe overview (sampling settings, ordered band
-names, selected config file names) and a SHA-256 of the canonical resolved
-configuration. It does not read the EuroCrops vector or any Sentinel data,
-change files, or download products. Overrides are supported:
+This command prints only a safe overview (sampling settings, ordered band names, selected config file names) and a SHA-256 of the canonical resolved configuration. It does not read the EuroCrops vector or any Sentinel data, change files, or download products. Overrides are supported:
 
 ```bash
 python -m sentinel_crop_seg.cli.audit_generation_config --config-dir config \
@@ -91,14 +84,7 @@ python -m sentinel_crop_seg.cli.generate --config-dir config \
   --config-mode isolated --run-tag experiment_001
 ```
 
-For exact reproduction of previous runs, omit the flag (default: `legacy`).
-Do **not** change configuration mode while appending samples to an existing
-dataset. The printed configuration hash remains an offline audit aid; it
-is **not** a run ledger on its own. For **new runs**, the separately implemented
-[strict resume guard](generation_resume_guard.md) binds configuration,
-taxonomy, source vector files, generator code and output state using
-`--config-mode isolated --resume-policy strict`. Legacy remains the default.
-Use fresh output paths and `run_tag` values for different experiments.
+For exact reproduction of previous runs, omit the flag (default: `legacy`). Do **not** change configuration mode while appending samples to an existing dataset. The printed configuration hash remains an offline audit aid; it is **not** a run ledger on its own. For **new runs**, the separately implemented [strict resume guard](dataset_generation.md) binds configuration, taxonomy, source vector files, generator code and output state using `--config-mode isolated --resume-policy strict`. Legacy remains the default. Use fresh output paths and `run_tag` values for different experiments.
 
 Runtime overrides can be provided through repeated `--override key=value` arguments. This is useful for local paths, small test runs, or temporary output directories without modifying tracked configuration files.
 
@@ -115,9 +101,9 @@ sentinel-crop-generate \
 
 Override values are parsed using YAML syntax, so values such as `true`, `false`, `null`, integers, floats, and lists are converted automatically.
 
-## Main configuration sections
+### Main configuration sections
 
-### Generation source
+#### Generation source
 
 ```yaml
 generation:
@@ -127,7 +113,7 @@ generation:
 
 The code currently validates this generation source explicitly. Other satellite or label backends are not part of the current implementation.
 
-### Paths
+#### Paths
 
 The path configuration defines where local caches and generated outputs are located.
 
@@ -152,7 +138,7 @@ sentinel-crop-generate \
   --override eurocrops.shapefile_path="path/to/AT_2021_EC21.shp"
 ```
 
-### EuroCrops source
+#### EuroCrops source
 
 ```yaml
 eurocrops:
@@ -164,7 +150,7 @@ The crop column is used for mapping raw EuroCrops crop labels to the reduced cla
 
 For public or shared runs, it is recommended to keep only a generic relative path in the tracked configuration and provide the real local path through `--override`.
 
-### Sentinel-2 catalog search
+#### Sentinel-2 catalog search
 
 ```yaml
 catalog:
@@ -190,7 +176,7 @@ sentinel-crop-generate \
   --sleep-seconds 1.5
 ```
 
-### Patch settings
+#### Patch settings
 
 ```yaml
 dataset:
@@ -205,30 +191,13 @@ Patch size controls the spatial size of each extracted sample. Stride controls o
 
 `max_patches_per_roi` limits how many accepted patches can be extracted from a single ROI.
 
-`dataset.target.total_patches` now defines an **exact upper bound on newly
-accepted patches in one generation invocation** when the value is positive.
-The pipeline passes the remaining count to `DataEngine.save_dataset`, which
-stops immediately after the last allowed accepted patch, even within the
-last ROI/product. A value of `0` (or less, for legacy compatibility) leaves
-the global target disabled; the ordinary ROI limit still applies.
+`dataset.target.total_patches` now defines an **exact upper bound on newly accepted patches in one generation invocation** when the value is positive. The pipeline passes the remaining count to `DataEngine.save_dataset`, which stops immediately after the last allowed accepted patch, even within the last ROI/product. A value of `0` (or less, for legacy compatibility) leaves the global target disabled; the ordinary ROI limit still applies.
 
-This is an upper bound, not a guarantee of reaching the target: fewer patches
-may satisfy filtering, and product/ROI availability may be insufficient.
-Rejected candidate patches do not consume the quota. The optional
-`max_new_patches` engine parameter defaults to `None`, retaining its original
-per-ROI-only behavior for existing Python callers.
+This is an upper bound, not a guarantee of reaching the target: fewer patches may satisfy filtering, and product/ROI availability may be insufficient. Rejected candidate patches do not consume the quota. The optional `max_new_patches` engine parameter defaults to `None`, retaining its original per-ROI-only behavior for existing Python callers.
 
-**Important scope:** counts are for the current invocation; the routine does
-not deduct previously generated files already present in an output directory.
-Legacy mode cannot safely append to an existing dataset after changing the
-target or recipe. For new isolated experiments, the opt-in
-[strict resume guard](generation_resume_guard.md) detects changes and refuses
-unsafe resumes. The exact target is cumulative across clean strict sessions.
-A quota reached in the middle of an ROI/product is **not** a certified
-checkpoint for later increasing the target: create a new experiment using
-a fresh output directory and `run_tag`.
+**Important scope:** counts are for the current invocation; the routine does not deduct previously generated files already present in an output directory. Legacy mode cannot safely append to an existing dataset after changing the target or recipe. For new isolated experiments, the opt-in [strict resume guard](dataset_generation.md) detects changes and refuses unsafe resumes. The exact target is cumulative across clean strict sessions. A quota reached in the middle of an ROI/product is **not** a certified checkpoint for later increasing the target: create a new experiment using a fresh output directory and `run_tag`.
 
-### Filtering settings
+#### Filtering settings
 
 The dataset configuration also controls foreground, nodata, cloud, and target-class filtering.
 
@@ -247,12 +216,9 @@ dataset:
 
 These thresholds are applied during patch extraction to reject unsuitable samples.
 
-Synthetic end-to-end tests now cover bad/valid SCL classes, nearest-grid cloud
-mask semantics, dilation, foreground-specific cloud filtering, B02 brightness
-and nodata without downloading imagery. See [ROI Sampling and Cloud-Quality
-Audit](roi_sampling_cloud_quality.md) for exact current behavior and limits.
+Synthetic end-to-end tests now cover bad/valid SCL classes, nearest-grid cloud mask semantics, dilation, foreground-specific cloud filtering, B02 brightness and nodata without downloading imagery. See [ROI Sampling and Cloud-Quality Audit](dataset_generation.md) for exact current behavior and limits.
 
-## ROI sampling strategies
+### ROI sampling strategies
 
 ROI selection decides where the pipeline should search for image-mask patches.
 
@@ -261,15 +227,9 @@ The project currently supports two ROI strategies:
 * `grid`
 * `hotcell`
 
-For NEW runs, the grid selector supports `dataset.roi.area_mode: union`, and
-the hotcell selector supports `dataset.roi.hotcell.area_mode: union`. This
-calculates **unified clipped polygon area** rather than double-counting
-overlapping parcel geometries, and requires a metric projected CRS. The
-historical default remains `legacy_sum`; changing modes can change the
-selected ROI population. See [ROI Sampling and Cloud-Quality
-Audit](roi_sampling_cloud_quality.md) for examples and reproducibility caveats.
+For NEW runs, the grid selector supports `dataset.roi.area_mode: union`, and the hotcell selector supports `dataset.roi.hotcell.area_mode: union`. This calculates **unified clipped polygon area** rather than double-counting overlapping parcel geometries, and requires a metric projected CRS. The historical default remains `legacy_sum`; changing modes can change the selected ROI population. See [ROI Sampling and Cloud-Quality Audit](dataset_generation.md) for examples and reproducibility caveats.
 
-### Grid strategy
+#### Grid strategy
 
 ```yaml
 dataset:
@@ -286,7 +246,7 @@ The grid strategy builds fixed-size regions over the EuroCrops study area and ke
 
 This strategy is useful when the goal is to generate a broader dataset across the available study area.
 
-### Hotcell strategy
+#### Hotcell strategy
 
 ```yaml
 dataset:
@@ -319,7 +279,7 @@ dataset:
     class_id: <target class id>
 ```
 
-## Target classes
+### Target classes
 
 The reduced taxonomy currently used by the project is defined in `config/classes.yaml`.
 
@@ -341,7 +301,7 @@ The current class IDs are:
 
 Raw EuroCrops labels are mapped to this taxonomy before rasterization.
 
-## Output format
+### Output format
 
 The generated dataset is saved under `paths.dataset_output_dir`.
 
@@ -370,13 +330,9 @@ Each mask sample is a 2D segmentation mask in `H x W` format, with integer class
 
 The NumPy outputs are used by the training and evaluation code. The GeoTIFF outputs preserve geospatial information for inspection and external analysis.
 
-For an **existing schema-v3 `patches_log.csv`**, the independent
-[patch-log adapter](patch_log_adapter.md) preserves all original metadata and
-produces a new georeferenced CSV compatible with Spatial Splitting and the
-manifest-based training loader. It never modifies the original generator,
-NPY files, GeoTIFF files, masks or patch log.
+For an **existing schema-v3 `patches_log.csv`**, the independent [patch-log adapter](spatial_splitting.md) preserves all original metadata and produces a new georeferenced CSV compatible with Spatial Splitting and the manifest-based training loader. It never modifies the original generator, NPY files, GeoTIFF files, masks or patch log.
 
-## Command-line usage
+### Command-line usage
 
 The installed command-line entrypoint is:
 
@@ -406,7 +362,7 @@ sentinel-crop-generate \
   --override catalog.stac.limit=5
 ```
 
-## Python API usage
+### Python API usage
 
 After installing the package in editable mode:
 
@@ -437,7 +393,7 @@ print(result.satellite)
 print(result.label_source)
 ```
 
-## Processed state
+### Processed state
 
 The generation pipeline keeps a processed-state file for each strategy and run tag:
 
@@ -458,26 +414,18 @@ The processed-state file is stored under `paths.sentinel_data_root`.
 
 For fresh test runs, use a new `--run-tag` or remove the corresponding processed-state file.
 
-## Portable preflight and genuine-data smoke-test boundary
+### Portable preflight and genuine-data smoke-test boundary
 
-The **curated Zenodo software package does not include** the research-only
-`scripts/run_e2e_smoke_test.py`. Run an offline recipe preflight from the
-installed package root instead:
+The **curated Zenodo software package does not include** the research-only `scripts/run_e2e_smoke_test.py`. Run an offline recipe preflight from the installed package root instead:
 
 ```bash
 sentinel-crop-audit-generation-config --config-dir config \
-  --experiment config/experiments/examples/at_2021_calendar.yaml
+  --experiment examples/generation/at_2021_calendar.yaml
 ```
 
-This validates declared settings and calendar provenance **without**
-downloading satellite imagery or inspecting the actual EuroCrops vectors.
-For a genuine-source smoke test, replace the example vector path and output
-directory with approved local sources, use the versioned recipe under the
-independent `sentinel-crop-generate` CLI, and separately inspect
-`patches_log.csv`, written image/mask assets and their source identifiers.
-No genuine-data E2E validation is claimed for the curated package yet.
+This validates declared settings and calendar provenance **without** downloading satellite imagery or inspecting the actual EuroCrops vectors. For a genuine-source smoke test, replace the example vector path and output directory with approved local sources, use the versioned recipe under the independent `sentinel-crop-generate` CLI, and separately inspect `patches_log.csv`, written image/mask assets and their source identifiers. No genuine-data E2E validation is claimed for the curated package yet.
 
-## Practical notes
+### Practical notes
 
 The full generation process can depend on:
 
@@ -491,3 +439,235 @@ The full generation process can depend on:
 * product availability for the selected date range.
 
 For this reason, automated unit tests do not run the full external-data pipeline. Instead, tests cover reusable code paths, loaders, mappings, model components, package API behavior, configuration overrides, and CLI availability.
+
+## Independent country/year generation plans
+
+Multi-cohort plans group **versioned single-cohort recipes** without modifying the frozen article research dataset or relying on the legacy YAML merge.
+
+### Offline planning (default)
+
+```bash
+sentinel-crop-generate-cohorts --config-dir config \
+  --plan examples/generation/multi_cohort.yaml
+```
+
+The command reads all referenced recipes, validates their generator settings, requires unique cohort IDs and disjoint output directories, and reports each cohort's vector source, STAC interval, recipe SHA-256, resolved recipe SHA-256, country, year and region. It does **not** download products, inspect EuroCrops vectors, create output folders or build a combined manifest.
+
+A version-1 plan contains:
+
+```yaml
+schema_version: 1
+name: central_europe_demo
+cohorts:
+  - id: AT_2021
+    country: AT
+    year: 2021
+    region: national
+    recipe: at_2021.yaml
+  - id: FR_2018
+    country: FR
+    year: 2018
+    region: national
+    recipe: fr_2018.yaml
+```
+
+Recipe paths are resolved from the **plan YAML directory**. Each recipe independently defines its EuroCrops shapefile, STAC acquisition interval, sampling thresholds, target classes, taxonomy and dedicated output directory. The ISO country, year and region in the plan are metadata declarations, **not independent validation of the vector source or satellite footprint**.
+
+Before real generation, replace the example EuroCrops vector filenames with the correct locally available sources. Plan validation is not proof that those sources exist. Use the same `--config-dir` for all cohorts.
+
+### Explicit execution
+
+Only after reviewing the plan, opt into data processing:
+
+```bash
+sentinel-crop-generate-cohorts --config-dir config \
+  --plan examples/generation/multi_cohort.yaml --execute
+```
+
+Execution preflights **every cohort** before starting and refuses *all* execution if any cohort output directory already exists. It invokes the existing generator per cohort using `config_mode=isolated`, `resume_policy=strict`, and a distinct `run_tag`. If a later cohort fails, previously generated cohorts remain on disk for inspection; this workflow does not claim multi-cohort transactional rollback. To resume or extend an existing cohort, use the separately documented strict single-cohort workflow after checking its run ledger.
+
+**Optional acquisition-calendar control:** each cohort recipe may declare `catalog.calendar.mode: selected_crop_union`, with a versioned calendar CSV, country/year and a nonempty crop list. The generator then queries and filters Sentinel-2 scenes inside the selected crop-window union. See [calendar acquisition policy](acquisition_calendar.md). Plan validation rejects conflicting calendar country/year metadata.
+
+**Limitations:** this generator does not provide per-parcel phenology filtering, automatically merge output manifests, ensure consistent source licenses, or assert the paper's historic date policy. An acquisition interval from a recipe is distinct from a phenology window applied to each crop. The five-country CSV is now optionally enforced at the **scene acquisition** boundary; its calendar windows are not per-parcel label-validity assertions. Per-cohort acquisition decisions remain independent of the standalone, audited manifest-merging step.
+
+To create a common multi-country manifest, first adapt each cohort's `patches_log.csv` with an explicit dataset/country/cohort identity, then use the independent `sentinel-crop-merge-cohorts` command in [cohort manifest aggregation](spatial_splitting.md). The merged manifest can be processed by `sentinel-crop-split-spatial` to create one audited train/validation/test partition across all countries. This path does not assert exact paper split reproduction.
+
+Do not use multi-cohort output as a substitute for the article's immutable train/validation/test manifests. New dataset splits require separate provenance and leakage audits.
+
+## Versioned generation experiment recipes
+
+Recipes are for **new experiments**. They do not modify the paper's frozen research dataset, corrected masks or checkpoint lineage.
+
+Inspect an example recipe offline:
+
+```bash
+sentinel-crop-audit-generation-config --config-dir config --experiment examples/generation/at_2021.yaml
+```
+
+After supplying a matching EuroCrops vector source, start a fresh dataset:
+
+```bash
+sentinel-crop-generate --config-dir config --experiment examples/generation/at_2021.yaml --run-tag at_2021_demo
+```
+
+The command defaults to isolated configuration and strict resume when a recipe is selected. Existing commands without `--experiment` retain legacy defaults. Configuration precedence is: the seven named generator YAML files, the explicit recipe settings, then `--override` CLI values.
+
+Schema:
+
+```yaml
+schema_version: 1
+name: my_experiment
+settings:
+  eurocrops:
+    shapefile_path: data/external/eurocrops/AT_2021/AT_2021_EC21.shp
+  dataset:
+    patch:
+      size: 256
+      stride: 128
+    max_cloud_fraction: 0.01
+```
+
+Existing keys under `generation`, `paths`, `eurocrops`, `catalog`, `dataset`, and `sentinel` can be changed. Unknown keys are rejected. An optional `settings.classes` must contain the **complete** replacement taxonomy, with background ID 0 and contiguous unique class IDs. Training, checkpoint output channels and evaluation must agree with the new taxonomy; this mechanism never changes the historical masks.
+
+The resolved configuration records recipe name and raw recipe SHA-256. Preflight reports the resolved configuration SHA-256 without accessing source imagery. The strict run ledger also fingerprints configuration and local input/source files. Do not mix experiments in a preexisting output directory.
+
+Multi-country orchestration is available through `sentinel-crop-generate-cohorts`. Optional, versioned crop-window selection for STAC acquisition is documented in [acquisition calendar](acquisition_calendar.md). It is a *scene-level crop-window union*, not a per-parcel phenology filter.
+
+**Not implemented here:** automatic K-fold training, parcel-specific phenology eligibility, or parcel uncertainty scoring. The separate spatial and OOF split commands remain available; they do not reproduce or overwrite the historical paper split automatically.
+
+## Strict generation resume guard
+
+This is an **opt-in safety mechanism for NEW generated datasets**. It does not rewrite or adopt any historical revision or paper dataset, or its state. The default remains `--resume-policy legacy` and retains historic semantics.
+
+### New experiment
+
+Use a fresh dataset directory, fresh `run_tag` and an explicit isolated generator configuration:
+
+```bash
+python -m sentinel_crop_seg.cli.generate --config-dir config \
+  --config-mode isolated --resume-policy strict \
+  --run-tag AT_2021_experiment_001 \
+  --override eurocrops.shapefile_path=path/to/AT_2021_EC21.shp \
+  --override paths.dataset_output_dir=data/processed/AT_2021_experiment_001
+```
+
+For safety, the first strict run refuses if its output directory contains any preexisting files or its processed-state file already exists without a matching strict ledger.
+
+The guard writes `generation_run_guard.json` into the output directory. The ledger includes:
+
+- SHA-256 of the resolved configuration, plus a separate class-taxonomy digest;
+- SHA-256 of generator Python modules that affect selection, filtering, rasterization and writing, plus the Python version;
+- SHA-256 for the EuroCrops source vector; for Shapefiles, fingerprints `.shp`, `.shx`, `.dbf`, `.prj` and any existing `.cpg`;
+- run tag, output location and processed-state location;
+- clean/running status and a snapshot of the generated file inventory;
+- the `patches_log.csv` SHA-256, sample count, processed-state SHA-256.
+
+The source data must exist and the vector components must be complete before the run starts. The original EuroCrops files and historical configurations are never written to or updated.
+
+### Resuming a *clean* strict run
+
+Reissue the **identical** command with unchanged source files and the same output directory and run tag. The guard verifies that the saved configuration, taxonomy, source vector, file inventory, patch log and processed-state file still match. Only then does normal generator processing start.
+
+A positive `dataset.target.total_patches` in strict mode limits the **cumulative** number of accepted samples recorded in the guarded dataset, including prior clean sessions. If the target has already been met, no additional products are processed. The quota is still an upper bound, not a guarantee that enough suitable patches can be found.
+
+The historical `legacy` mode continues to apply its quota only to the current invocation. A new strict run cannot claim or reinterpret the historic processed state.
+
+### Interrupted or unsafe run
+
+The ledger becomes `running` before any generation begins, and becomes `clean` only after normal completion and a successful inventory check. A process crash, Ctrl+C, partial patch write, corrupted/missing output, changed source or changed recipe causes any later strict run to **refuse automatic resume** rather than duplicate or mix samples.
+
+In this initial strict implementation, an interrupted run has **no automatic rollback or recovery procedure**. Preserve it for inspection, and start a new run with a new output directory and run tag after resolving the issue. Never manually relabel `running` as `clean`.
+
+A `.generation_run_guard.lock` file rejects concurrent invocations. An unclean process termination can leave the lock behind; in that case the tool also refuses restart. Inspect the output before any manual action.
+
+The inventory check compares relative filenames and sizes, verifies all four output sample directories against patch-log sample IDs, and hashes the log and processed-state file. A non-empty generated dataset must also have a valid processed-state checkpoint with at least one completed product. It **does not** recompute the byte hashes of all multispectral data and masks (potentially hundreds of GB), and cannot certify unchanged image content if file names and sizes are unchanged. Final scientific publication still needs independent integrity checks and a complete real-data smoke test.
+
+### Compatibility and limitations
+
+- Require `--config-mode isolated --resume-policy strict` together.
+- No automatic migration of old NPY/GeoTIFF datasets or processed `processed_<strategy>_<tag>.json` files.
+- Provenance is bound to resolved configuration and primary EuroCrops components. Ancillary external dependencies such as mutable STAC catalogue responses, downloaded SAFE contents, external code version or arbitrary extra source files are not fully captured by this guard.
+- The generated `patches_log.csv` schema remains v3; the separate [adapter](spatial_splitting.md) remains compatible.
+- Legacy generation, historical paper splits and existing training checkpoints are intentionally unchanged.
+
+This guard is a **fail-closed consistency protection**, not a full transactional or exactly-once distributed processing system.
+
+## ROI sampling and cloud-quality audit
+
+This is an **opt-in, behavior-preserving** scientific improvement in this package. The frozen manuscript split, legacy ROI settings, Sentinel-2 products, EuroCrops files, class taxonomy, NPY/GeoTIFF writer and patch log v3 are unchanged.
+
+### ROI scoring: legacy sum versus geometric union
+
+**Problem:** Summing the clipped areas of parcels double-counts spatially overlapping annotations. Two identical parcels each occupying a complete 100m × 100m ROI produce a legacy coverage score of `2.0` (200%) although the actual covered area is 10,000m² (100%). This can incorrectly influence ROI rankings and class-directed hotcell thresholds.
+
+**Old behavior remains the default** to reproduce previous selection:
+
+```yaml
+dataset:
+  roi:
+    area_mode: legacy_sum
+    hotcell:
+      area_mode: legacy_sum
+```
+
+For a **new scientific dataset**, opt in to union scoring:
+
+```yaml
+dataset:
+  roi:
+    strategy: grid
+    area_mode: union
+```
+
+Or for rare classes with hotcell:
+
+```yaml
+dataset:
+  roi:
+    strategy: hotcell
+    hotcell:
+      area_mode: union
+```
+
+`grid.area_mode` controls how clipped crop polygons contribute to `total_crop_area_m2`, `coverage`, `min_coverage` and ROI ranking. `hotcell.area_mode` controls how same-class overlapping polygons contribute to `target_area_m2`, cell scores and `min_target_area_m2`. In `union` mode the areas are computed from the **union of clipped geometries**. The count of intersecting source polygons remains a count of records and is not deduplicated automatically.
+
+In union mode the grid selector refuses a geographic or non-metre CRS. Hotcell (which has always required projected data) now also checks that its projected units are **metres**, not feet. Reproject to an appropriate metric CRS *before* invoking the selector. The legacy grid fallback (`roi_size_km/111` with unprojected data) is retained for reproducibility but is not appropriate for scientific area metrics. No CRS conversion is silently done during ROI selection.
+
+The resulting grid/hotcell metadata records `area_mode`. Switching to `union` can change ROI scores, which ROIs pass thresholds, and how many patches get generated. **It does not reproduce the published dataset split**. Use a fresh `run_tag`, output directory, and strict resume policy.
+
+#### What union area does *not* solve
+
+- It does not eliminate overlapping ROI windows or repeated patches from different Sentinel products/acquisition dates.
+- It does not adjudicate contradictory crop labels on overlapping parcels.
+- It does not balance all crop classes, seasons or countries automatically.
+- It does not normalize for spatial sampling bias or replace split leakage auditing. Those remain independent dataset-quality tasks.
+
+### Cloud and pixel-quality rules: verified behavior
+
+Patch acceptance in `sentinel_crop_seg/core/data_engine.py` remains **unchanged** in this increment. Synthetic regression tests now exercise its actual NPY/GeoTIFF writing and `patches_log.csv` v3 pathway, including these checks:
+
+| Rule | Existing behavior |
+|---|---|
+| Nodata | Reject if proportion of pixels with all bands equal to zero exceeds `max_nodata_fraction` |
+| Foreground | Reject when non-background mask fraction is below `min_foreground_ratio` |
+| SCL quality | By default, reject SCL categories `0,1,2,3,7,8,9,10,11` according to two cloud thresholds |
+| SCL dilation | Square morphological dilation radius `cloud_dilate_radius` pixels, applied to the bad-class mask |
+| Global cloud threshold | Reject if dilated bad-SCL fraction exceeds `max_cloud_fraction` |
+| Cloud over crops | Reject if bad-SCL pixels overlapping labeled foreground exceed `max_cloud_on_foreground_fraction` of foreground pixels |
+| B02 optional brightness | If enabled, apply both global and foreground brightness thresholds; absent B02 turns this test off |
+| Target class | Require `target.class_id` pixel share/count when target sampling is enabled |
+
+A mismatched SCL patch shape is now rejected before writing any accepted sample: SCL must align with the rasterized mask, rather than relying on NumPy broadcasting. The existing SAFE loader also checks its SCL output shape.
+
+SCL classes `4` (vegetation), `5` (bare soils) and `6` (water) are not in the default bad-class list. `SentinelSafeDataLoader.read_scl()` uses **nearest-neighbor** resampling to align categorical 20m SCL to the reference 10m grid. These settings are configurable and explicitly affect dataset composition.
+
+**Limitations:** The current log records cloud/nodata/brightness metrics for *accepted* patches. It does not persist all rejected patch candidates and their reasons; console summaries are per ROI. A structured rejection audit and cross-ROI/product duplication audit should be added before claiming full quality provenance. Tests are synthetic and must be followed by a small real Sentinel-2 + EuroCrops smoke run.
+
+### Offline verification
+
+```bash
+python -m pytest tests/test_roi_area_modes.py tests/test_generation_cloud_quality.py -v
+python -m pytest tests/ -q
+```
+
+These tests need no downloaded satellite product or real shapefile. Never run the generator on the frozen article dataset solely to compare the new union mode with legacy scores.

@@ -7,6 +7,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from sentinel_crop_seg.cli._unet_runtime import add_dataset_arguments, prepare_runtime
 from sentinel_crop_seg.core.evaluation.evaluator import evaluate_segmentation_predictor
@@ -18,6 +19,10 @@ def main() -> None:
     add_dataset_arguments(parser)
     parser.add_argument("--ignore-index", type=int, default=255)
     parser.add_argument("--ignore-background", action="store_true")
+    parser.add_argument("--boundary-ignore-px", type=int, default=0)
+    parser.add_argument("--parcel-boundary-cache", type=Path)
+    parser.add_argument("--ignore-unrecoverable-ownership", action="store_true")
+
     args = parser.parse_args()
 
     runtime = prepare_runtime(args)

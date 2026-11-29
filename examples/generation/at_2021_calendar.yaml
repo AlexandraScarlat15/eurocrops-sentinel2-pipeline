@@ -2,6 +2,8 @@ schema_version: 1
 name: at_2021_wheat_calendar_demo
 settings:
   eurocrops:
+    taxonomy_cohort: AT_2021
+    taxonomy_corrections: config/taxonomy_mask_corrections_v1.json
     shapefile_path: data/external/eurocrops/AT_2021/AT_2021_EC21.shp
   catalog:
     stac:
@@ -10,7 +12,7 @@ settings:
       max_cloud_cover: 10
     calendar:
       mode: selected_crop_union
-      file: config/crop_calendar_recalibrated_v0_3.csv
+      file: config/calendars/crop_calendar.csv
       country: AT
       year: 2021
       crops: [Wheat]

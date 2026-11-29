@@ -1,0 +1,675 @@
+# Historical experimental parameter variants.
+# Base: unet_reference.yaml.
+# Replace the listed sections in the base configuration.
+# Remove sections listed under remove_sections, if present.
+# Some variants require populations not included in the release.
+# This file is a parameter record, not a direct training config.
+
+base_configuration: unet_reference.yaml
+variants:
+  unet_background_weight_050:
+    replace_sections:
+      experiment:
+        name: unet_background_weight_050
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/background_weight_050
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 0.5
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_background_weight_150:
+    replace_sections:
+      experiment:
+        name: unet_background_weight_150
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/background_weight_150
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 1.5
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_erosion_1px:
+    replace_sections:
+      experiment:
+        name: unet_erosion_1px
+      paths:
+        manifest_csv: data/erosion_population/manifest.csv
+        train_root: data/erosion_population
+        val_root: data/erosion_population
+        test_root: data/erosion_population
+        out_dir: outputs/unet_erosion_1px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 1
+        ignore_unrecoverable_ownership: true
+        parcel_boundary_cache_manifest: data/erosion_population/boundaries/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.5
+        - 0.75
+        - 1.0
+        - 3.0
+        - 2.5
+        - 1.5
+        - 2.0
+        - 3.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        expected_partition_counts:
+          train: 36134
+          val: 10365
+          test: 9678
+        source_manifest_sha256: 13cecd2a2e9682b4bd19d6e27178cfe4923988ee690d8ee386069d718f83947b
+        label_source: taxonomy_corrected_masks
+  unet_erosion_2px:
+    replace_sections:
+      experiment:
+        name: unet_erosion_2px
+      paths:
+        manifest_csv: data/erosion_population/manifest.csv
+        train_root: data/erosion_population
+        val_root: data/erosion_population
+        test_root: data/erosion_population
+        out_dir: outputs/unet_erosion_2px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 2
+        ignore_unrecoverable_ownership: true
+        parcel_boundary_cache_manifest: data/erosion_population/boundaries/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.5
+        - 0.75
+        - 1.0
+        - 3.0
+        - 2.5
+        - 1.5
+        - 2.0
+        - 3.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        expected_partition_counts:
+          train: 36134
+          val: 10365
+          test: 9678
+        source_manifest_sha256: 13cecd2a2e9682b4bd19d6e27178cfe4923988ee690d8ee386069d718f83947b
+        label_source: taxonomy_corrected_masks
+  unet_erosion_3px:
+    replace_sections:
+      experiment:
+        name: unet_erosion_3px
+      paths:
+        manifest_csv: data/erosion_population/manifest.csv
+        train_root: data/erosion_population
+        val_root: data/erosion_population
+        test_root: data/erosion_population
+        out_dir: outputs/unet_erosion_3px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 3
+        ignore_unrecoverable_ownership: true
+        parcel_boundary_cache_manifest: data/erosion_population/boundaries/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.5
+        - 0.75
+        - 1.0
+        - 3.0
+        - 2.5
+        - 1.5
+        - 2.0
+        - 3.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        expected_partition_counts:
+          train: 36134
+          val: 10365
+          test: 9678
+        source_manifest_sha256: 13cecd2a2e9682b4bd19d6e27178cfe4923988ee690d8ee386069d718f83947b
+        label_source: taxonomy_corrected_masks
+  unet_inverse_frequency_weights:
+    replace_sections:
+      experiment:
+        name: unet_inverse_frequency_weights
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/inverse_frequency_weights
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 1.0
+        - 0.5
+        - 1.0579172800170054
+        - 0.5
+        - 0.5
+        - 2.1975111125665294
+        - 1.1783308852562335
+        - 1.041502589871816
+        - 0.9616783089794267
+        - 2.0181121034730856
+        - 0.5
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_inverse_sqrt_weights:
+    replace_sections:
+      experiment:
+        name: unet_inverse_sqrt_weights
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/inverse_sqrt_weights
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 1.0
+        - 0.5813988668757892
+        - 1.028551058536719
+        - 0.5
+        - 0.678893749382405
+        - 1.4824004562082842
+        - 1.0855095049128927
+        - 1.020540342108932
+        - 0.9806519815813491
+        - 1.4206027254208284
+        - 0.5916507502552489
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_reference_erosion_1px:
+    replace_sections:
+      experiment:
+        name: unet_reference_erosion_1px
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/reference_erosion_1px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 1
+        ignore_unrecoverable_ownership: false
+        parcel_boundary_cache_manifest: data/boundaries/reference_erosion_1px/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_reference_erosion_2px:
+    replace_sections:
+      experiment:
+        name: unet_reference_erosion_2px
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/reference_erosion_2px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 2
+        ignore_unrecoverable_ownership: false
+        parcel_boundary_cache_manifest: data/boundaries/reference_erosion_2px/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_reference_erosion_3px:
+    replace_sections:
+      experiment:
+        name: unet_reference_erosion_3px
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/reference_erosion_3px
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 10
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 3
+        ignore_unrecoverable_ownership: false
+        parcel_boundary_cache_manifest: data/boundaries/reference_erosion_3px/cache_manifest.json
+      loss:
+        dice_weight: 0.4
+        ignore_index: 255
+        class_weights:
+        - 0.25
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_spectral_norededge6:
+    replace_sections:
+      experiment:
+        name: unet_spectral_norededge6
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/spectral_norededge6
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 6
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 8
+        - 9
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 0
+        ignore_unrecoverable_ownership: false
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_spectral_noswir8:
+    replace_sections:
+      experiment:
+        name: unet_spectral_noswir8
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/spectral_noswir8
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 8
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 0
+        ignore_unrecoverable_ownership: false
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_spectral_vnir4:
+    replace_sections:
+      experiment:
+        name: unet_spectral_vnir4
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/spectral_vnir4
+        resume_ckpt: null
+      data:
+        train_limit: 0
+        val_limit: 0
+        in_channels: 4
+        num_classes: 11
+        band_indices:
+        - 0
+        - 1
+        - 2
+        - 3
+        normalize_mode: scale_10000
+        scale_divisor: 10000.0
+        sample_format: npy
+        calendar_features: none
+        boundary_ignore_px: 0
+        ignore_unrecoverable_ownership: false
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_uniform_weights:
+    replace_sections:
+      experiment:
+        name: unet_uniform_weights
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/uniform_weights
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_weighted_background_025:
+    replace_sections:
+      experiment:
+        name: unet_weighted_background_025
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/weighted_background_025
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 0.25
+        - 0.5
+        - 1.0579172800170054
+        - 0.5
+        - 0.5
+        - 2.1975111125665294
+        - 1.1783308852562335
+        - 1.041502589871816
+        - 0.9616783089794267
+        - 2.0181121034730856
+        - 0.5
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_weighted_background_050:
+    replace_sections:
+      experiment:
+        name: unet_weighted_background_050
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/weighted_background_050
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 0.5
+        - 0.5
+        - 1.0579172800170054
+        - 0.5
+        - 0.5
+        - 2.1975111125665294
+        - 1.1783308852562335
+        - 1.041502589871816
+        - 0.9616783089794267
+        - 2.0181121034730856
+        - 0.5
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks
+  unet_weighted_background_150:
+    replace_sections:
+      experiment:
+        name: unet_weighted_background_150
+      paths:
+        manifest_csv: data/benchmark/manifest.csv
+        train_root: data/benchmark
+        val_root: data/benchmark
+        test_root: data/benchmark
+        out_dir: outputs/experiments/weighted_background_150
+        resume_ckpt: null
+      loss:
+        dice_weight: 0.4
+        ignore_index: null
+        class_weights:
+        - 1.5
+        - 0.5
+        - 1.0579172800170054
+        - 0.5
+        - 0.5
+        - 2.1975111125665294
+        - 1.1783308852562335
+        - 1.041502589871816
+        - 0.9616783089794267
+        - 2.0181121034730856
+        - 0.5
+        dice_ignore_background: true
+      provenance:
+        source_manifest_sha256: 5d4c953f584503b2b84050f30090d16675b70f1689f999f9ad65bdb0f5cada68
+        label_source: taxonomy_corrected_masks

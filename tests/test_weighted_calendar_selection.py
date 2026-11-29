@@ -181,3 +181,76 @@ def test_new_taxonomy_without_matching_binding_fails_closed(tmp_path):
     edited.write_text(TAXONOMY.read_text().replace("maize:", "corn:"), encoding="utf-8")
     with pytest.raises(ValueError, match="binding must cover exactly"):
         build_weighted_calendar_selection(source, csv, edited, BINDING, out)
+
+
+def test_all_split_calendar_selection(tmp_path):
+    source, csv, out = fixtures(tmp_path)
+
+    frame = pd.read_csv(source, dtype=str, keep_default_na=False)
+
+    extra = frame.loc[
+        frame["sample_id"].eq("exact90")
+    ].copy()
+
+    extra["sample_id"] = "val_eligible"
+    extra["split"] = "val"
+    extra["partition"] = "val"
+
+    frame = pd.concat([frame, extra], ignore_index=True)
+
+    extra = extra.copy()
+    extra["sample_id"] = "test_eligible"
+    extra["split"] = "test"
+    extra["partition"] = "test"
+
+    frame = pd.concat([frame, extra], ignore_index=True)
+    frame.to_csv(source, index=False)
+
+    original = source.read_bytes()
+
+    result = call(
+        source, csv, out,
+        scope="all",
+        threshold="0.90",
+        validate_only=False,
+    )
+
+    assert result["selection_scope"] == "all"
+
+    assert result["split_counts"] == {
+        "train": {"input": 6, "retained": 2},
+        "val": {"input": 2, "retained": 1},
+        "test": {"input": 2, "retained": 1},
+        "excluded": {"input": 1, "retained": 1},
+    }
+
+    selected = pd.read_csv(
+        out / "calendar_selected_manifest.csv"
+    )
+
+    assert set(selected["sample_id"]) == {
+        "exact90",
+        "full",
+        "val_eligible",
+        "test_eligible",
+        "excluded_keep",
+    }
+
+    assert source.read_bytes() == original
+    assert (out / "calendar_all_audit.csv").exists()
+
+
+def test_all_split_preview_is_read_only(tmp_path):
+    source, csv, out = fixtures(tmp_path)
+
+    result = call(source, csv, out, scope="all")
+
+    assert result["selection_scope"] == "all"
+    assert not out.exists()
+
+
+def test_invalid_calendar_scope(tmp_path):
+    source, csv, out = fixtures(tmp_path)
+
+    with pytest.raises(ValueError, match="Scope"):
+        call(source, csv, out, scope="invalid")

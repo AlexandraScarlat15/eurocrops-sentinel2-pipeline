@@ -2,6 +2,8 @@ schema_version: 1
 name: at_2021_single_country_demo
 settings:
   eurocrops:
+    taxonomy_cohort: AT_2021
+    taxonomy_corrections: config/taxonomy_mask_corrections_v1.json
     shapefile_path: data/external/eurocrops/AT_2021/AT_2021_EC21.shp
   catalog:
     stac:

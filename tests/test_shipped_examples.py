@@ -29,7 +29,7 @@ from sentinel_crop_seg.core.splitting.spatial_split import SpatialSplitConfig, s
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 CONFIG = ROOT / "config"
-CALENDAR = CONFIG / "crop_calendar_recalibrated_v0_3.csv"
+CALENDAR = CONFIG / "calendars" / "crop_calendar.csv"
 
 
 def _unchanged(paths: list[Path]):
@@ -92,7 +92,7 @@ def test_cohort_merge_example_previews_both_cohorts(tmp_path):
 
 
 def test_spatial_split_example_reports_a_clean_leakage_audit():
-    config = SpatialSplitConfig.from_yaml(CONFIG / "examples" / "spatial_split.yaml")
+    config = SpatialSplitConfig.from_yaml(EXAMPLES / "spatial_split.yaml")
     manifest = pd.read_csv(EXAMPLES / "spatial_split_demo_manifest.csv")
     _, summary, audit, _ = split_dataframe(manifest, config)
     assert summary["leakage_audit_clean"] is True
@@ -104,7 +104,7 @@ def test_spatial_split_example_reports_a_clean_leakage_audit():
 
 def test_oof_example_excludes_uncertifiable_rows_and_reserves_test():
     config = yaml.safe_load(
-        (CONFIG / "examples" / "spatial_oof_folds.yaml").read_text(encoding="utf-8")
+        (EXAMPLES / "oof_folds" / "spatial_oof_folds.yaml").read_text(encoding="utf-8")
     )
     manifest = pd.read_csv(EXAMPLES / "oof_folds" / "split_manifest.csv")
     _, audit = plan_spatial_oof(manifest, SpatialOOFConfig(**config["oof_folds"]))
@@ -174,7 +174,7 @@ def test_label_review_example_applies_only_approved_exclusions(tmp_path):
     before = _unchanged(sources)
     summary = review_and_filter(
         *sources, tmp_path / "applied",
-        decisions_file=base / "human_decisions.csv",
+        decisions_file=base / "parcel_review_decisions.csv",
         apply_approved_exclusions=True,
     )
     assert summary["manifest_rows"] == 10
